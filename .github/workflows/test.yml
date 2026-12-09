@@ -1,0 +1,30 @@
+name: "🧪 LTS resolver tests"
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+
+on:
+  push:
+    paths:
+      - "scripts/lts-resolve.sh"
+      - "tests/**"
+  pull_request:
+    paths:
+      - "scripts/lts-resolve.sh"
+      - "tests/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: "LTS resolver helpers"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4.2.2
+        with:
+          fetch-depth: 1
+
+      - name: "Run resolver tests"
+        run: bash tests/lts-resolve-test.sh
