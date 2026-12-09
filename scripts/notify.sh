@@ -35,10 +35,24 @@ _tg_msg() {
   RESP=$(curl -sS -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
     --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
     ${TELEGRAM_TOPIC_ID:+--data-urlencode "message_thread_id=${TELEGRAM_TOPIC_ID}"} \
+    ${2:+--data-urlencode "reply_to_message_id=$2"} \
     --data-urlencode "text=$1" \
     -d parse_mode="HTML" \
     -d disable_web_page_preview=true)
   _tg_check "message" "$RESP"
+}
+
+_tg_photo() {
+  local FILE="$1" CAPTION="$2" RESP
+  [ -f "$FILE" ] || return 0
+  RESP=$(curl -sS -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendPhoto" \
+    -F "chat_id=${TELEGRAM_CHAT_ID}" \
+    ${TELEGRAM_TOPIC_ID:+-F "message_thread_id=${TELEGRAM_TOPIC_ID}"} \
+    -F "photo=@${FILE}" \
+    -F "caption=${CAPTION}" \
+    -F parse_mode=HTML)
+  _tg_check "photo" "$RESP" >&2 || return 1
+  printf '%s' "$RESP" | jq -r '.result.message_id // empty' 2>/dev/null
 }
 
 _tg_doc() {
@@ -58,27 +72,76 @@ if [ "$MODE" = "success" ]; then
 
   SHORT_SHA="${SHA:0:9}"
   DURATION=$(( $(date +%s) - START_TIME ))
-  DATE_STR=$(date -u +'%Y-%m-%d')
-  DISPLAY_TAG="${RELEASE_TAG}"
+  DATE_STR=$(date -u +'%d/%m/%y')
   DISPLAY_SUSFS="${SUSFS_VERSION}"
-  UNAME_STR="${KERNEL_UNAME:-${KERNEL_VERSION:-unknown}}"
+  KERNEL_BASE="${KERNEL_VERSION:-${KERNEL_UNAME:-unknown}}"
 
-  [ "$BUILD_TYPE" = "testing" ] && { ICON="🧪"; LABEL="Testing build"; } || { ICON="✅"; LABEL="Build success"; }
+  # Direct download links for every ZIP published in the release
+  DOWNLOAD_BASE="${RELEASE_URL/\/tag\//\/download\/}"
+  DOWNLOADS=""
+  declare -A MODEL_LINKS=()
+  for ZIP in ./release_zips/*.zip; do
+    [ -f "$ZIP" ] || continue
+    NAME=$(basename "$ZIP")
+    MODEL=$(printf '%s' "$NAME" | grep -oE 'dm[123]q' | head -1)
+    [ -n "$MODEL" ] || MODEL="all"
+    case "$NAME" in
+      *KSU-Next*) VARIANT="KSU-Next" ;;
+      *Vanilla*)  VARIANT="Vanilla" ;;
+      *)          VARIANT="AIO" ;;
+    esac
+    LINK="<a href='${DOWNLOAD_BASE}/${NAME}'>${VARIANT}</a>"
+    MODEL_LINKS[$MODEL]="${MODEL_LINKS[$MODEL]:+${MODEL_LINKS[$MODEL]} | }${LINK}"
+  done
+  for MODEL in dm1q dm2q dm3q all; do
+    [ -n "${MODEL_LINKS[$MODEL]:-}" ] || continue
+    if [ "$MODEL" = "all" ]; then
+      DOWNLOADS="${DOWNLOADS}• ${MODEL_LINKS[$MODEL]}"$'\n'
+    else
+      DOWNLOADS="${DOWNLOADS}• <b>${MODEL}</b>: ${MODEL_LINKS[$MODEL]}"$'\n'
+    fi
+  done
+  [ -n "$DOWNLOADS" ] || DOWNLOADS="• <a href='${RELEASE_URL}'>Release page</a>"$'\n'
 
-  MSG="<b>${ICON} ${LABEL}</b>"$'\n\n'
-  MSG="${MSG}<b>🔄</b> Blume-kernel · rtwo · run #${RUN_NUMBER}"$'\n'
-  MSG="${MSG}<b>🏷️</b> <code>${DISPLAY_TAG}</code>"$'\n'
-  MSG="${MSG}<b>🐧</b> <code>${UNAME_STR}</code>"$'\n'
-  MSG="${MSG}<b>⏱️</b> $((DURATION/60))m $((DURATION%60))s"$'\n'
-  MSG="${MSG}<b>🔨</b> <a href='https://github.com/${GITHUB_REPOSITORY}/commit/${SHA}'>${SHORT_SHA}</a>"$'\n\n'
-  MSG="${MSG}<b>📦 Variants</b>"$'\n'
-  MSG="${MSG}• KSU-Next + SUSFS"$'\n'
-  MSG="${MSG}• Vanilla"$'\n'
-  MSG="${MSG}<b>📦 SUSFS</b> <code>${DISPLAY_SUSFS}</code>"$'\n\n'
-  MSG="${MSG}<b>📋</b> ${DATE_STR} · ${BUILD_TYPE}"$'\n'
-  MSG="${MSG}<b>🔗</b> <a href='${RELEASE_URL}'>Release</a> · <a href='${RUN_URL}'>Logs</a>"
-  _tg_msg "$MSG"
+  # Changelog: curated build changes, versions resolved at release time
+  SUSFS_KERNEL_VERSION=$(jq -r '.susfs_kernel_version // empty' sources/source-pins.json 2>/dev/null || true)
+  SUSFS_KERNEL_VERSION="${SUSFS_KERNEL_VERSION:-$DISPLAY_SUSFS}"
 
+  CHANGELOG="• Upstream kernel ${KERNEL_BASE}"$'\n'
+  CHANGELOG="${CHANGELOG}• Integrate KernelSU-Next ${KSUN_TAG:-unknown}"$'\n'
+  CHANGELOG="${CHANGELOG}• Integrate SusFS ${SUSFS_KERNEL_VERSION}"$'\n'
+  CHANGELOG="${CHANGELOG}• Add Droidspaces support"$'\n'
+  CHANGELOG="${CHANGELOG}• Add NTSync driver backport for Windows emulation"$'\n'
+  CHANGELOG="${CHANGELOG}• Integrate Baseband-Guard LSM and LRNG"$'\n'
+  CHANGELOG="${CHANGELOG}• Apply WildKernels memory, scheduler, F2FS, and network performance patches"$'\n'
+
+  if [ "$BUILD_TYPE" = "testing" ]; then
+    MSG="#Blume #Kernel #SM8550 #testing"$'\n'
+  else
+    MSG="#Blume #Kernel #SM8550 #dm1q #dm2q #dm3q"$'\n'
+  fi
+  MSG="${MSG}<b>Blume Kernel | ${KERNEL_BASE}</b>"$'\n'
+  MSG="${MSG}<b>Updated:</b> <i>${DATE_STR}</i>"$'\n'
+  MSG="${MSG}<b><i>▪️</i></b> Download:"$'\n'"${DOWNLOADS}"
+  MSG="${MSG}<b><i>▪️</i></b> <a href='${RELEASE_URL}'>Release</a> | <a href='${RUN_URL}'>Logs</a>"$'\n\n'
+  MSG="${MSG}<b>Changelog:</b>"$'\n'"${CHANGELOG}"$'\n'
+  MSG="${MSG}<b>Features:</b>"$'\n'
+  MSG="${MSG}• <a href='${KSUN_MANAGER_URL}'>KernelSU-Next</a> (${KSUN_TAG:-unknown})"$'\n'
+  MSG="${MSG}• <a href='${SUSFS_MODULE_URL}'>SuSFS</a> (${SUSFS_KERNEL_VERSION})"$'\n'
+  MSG="${MSG}• <a href='https://github.com/ravindu644/Droidspaces-OSS/releases/download/v7.3.0/Droidspaces-universal-v7.3.0-7bf4efab.apk'>Droidspaces</a>"$'\n'
+  MSG="${MSG}• BBRv3 (default), BBR, BIC, Westwood"$'\n'
+  MSG="${MSG}• BBG (KSU-Next variant)"$'\n'
+  MSG="${MSG}• BORE scheduler, NTSync, LRNG"$'\n'
+  MSG="${MSG}• Neutron Clang + Thin LTO"$'\n\n'
+  MSG="${MSG}<b>Notes:</b>"$'\n'
+  MSG="${MSG}• Supports Android 13–17"$'\n'
+  MSG="${MSG}• AOSP / LineageOS-based ROMs"$'\n'
+  MSG="${MSG}• Flash the ZIP matching your exact model"$'\n\n'
+  MSG="${MSG}<b>Credits:</b>"$'\n'
+  MSG="${MSG}• KernelSU-Next · SUSFS · AnyKernel3"$'\n\n'
+  MSG="${MSG}<b>By</b> <a href='https://github.com/${GITHUB_REPOSITORY}'>Blume-kernel</a> · run #${RUN_NUMBER} · $((DURATION/60))m $((DURATION%60))s"
+
+  # Attachments first, then the banner, then the post as a reply to the banner
   for ZIP in ./release_zips/*.zip; do
     [ -f "$ZIP" ] || continue
     SIZE_MB=$(echo "scale=2; $(stat -c%s "$ZIP") / 1024 / 1024" | bc | sed 's/^\./0./')
@@ -92,12 +155,28 @@ if [ "$MODE" = "success" ]; then
       _tg_msg "📋 Log too large (${LOG_AUDIT_SIZE_MB} MB) — grab it from <a href='${RELEASE_URL}'>the release</a>."
     fi
   fi
+
+  BANNER_FILE="${BANNER_FILE:-./assets/banner.png}"
+  [ -f "$BANNER_FILE" ] || BANNER_FILE=""
+  # Telegram photo captions are limited to 1024 characters (tags excluded)
+  CAPTION_LEN=$(printf '%s' "$MSG" | sed -E 's/<[^>]*>//g' | wc -m)
+  if [ -n "$BANNER_FILE" ] && [ "$CAPTION_LEN" -le 1024 ]; then
+    # Banner and full post in a single message
+    _tg_photo "$BANNER_FILE" "$MSG" || _tg_msg "$MSG"
+  else
+    # Caption too long or no banner: banner first, post as a reply
+    PHOTO_MSG_ID=""
+    if [ -n "$BANNER_FILE" ]; then
+      PHOTO_MSG_ID=$(_tg_photo "$BANNER_FILE" "🖼️ <b>Blume Kernel | ${KERNEL_BASE}</b>") || true
+    fi
+    _tg_msg "$MSG" "$PHOTO_MSG_ID"
+  fi
 elif [ "$MODE" = "failure" ]; then
   : "${RUN_URL:?}" "${RUN_NUMBER:?}"
   STATUS="${BUILD_STATUS:-failed}"
   [ "$STATUS" = "cancelled" ] && { ICON="⚠️"; LABEL="Cancelled"; } || { ICON="❌"; LABEL="Build failed"; }
   MSG="<b>${ICON} ${LABEL}</b>"$'\n\n'
-  MSG="${MSG}<b>🔄</b> Blume-kernel · run #${RUN_NUMBER}"$'\n'
+  MSG="${MSG}<b>🔄</b> Blume-kernel (Samsung SM8550) · run #${RUN_NUMBER}"$'\n'
   MSG="${MSG}<b>🕐</b> $(date -u +'%Y-%m-%d %H:%M UTC')"$'\n'
   MSG="${MSG}<b>🔗</b> <a href='${RUN_URL}'>Logs</a>"
   _tg_msg "$MSG"
@@ -107,7 +186,10 @@ elif [ "$MODE" = "check" ]; then
   [ "${HAS_UPDATE:-false}" = "true" ] && STATUS_LINE="<b>🆕 Updates available</b>" || STATUS_LINE="<b>✅ All sources up to date</b>"
   MSG="<b>🔍 Source update check</b>"$'\n\n'
   MSG="${MSG}${STATUS_LINE}"$'\n\n'
-  MSG="${MSG}<b>Moto 5.15:</b> <code>${CHECK_MOTO_SUB:-?}</code>"$'\n'
+  MSG="${MSG}<b>Samsung SM8550:</b> <code>${CHECK_SAMSUNG_COMMIT:0:9}</code> (<code>${CHECK_SAMSUNG_SUB:-?}</code>)"$'\n'
+  BASE_SHORT="${CHECK_GKI_LTS_BASE:0:9}"
+  [ -n "$BASE_SHORT" ] || BASE_SHORT="?"
+  MSG="${MSG}<b>LTS base:</b> <code>${BASE_SHORT}</code> (tree <code>${CHECK_SAMSUNG_TREE_SUB:-?}</code>)"$'\n'
   MSG="${MSG}<b>KSU-Next:</b> <code>${CHECK_KSUN_TAG:-?}</code>"$'\n'
   MSG="${MSG}<b>WildKernels:</b> <code>${CHECK_WILDKERNELS_COMMIT:0:9}</code>"$'\n'
   MSG="${MSG}<b>SUSFS:</b> <code>${DISPLAY_SUSFS_TAG}</code>"$'\n'
@@ -121,7 +203,8 @@ elif [ "$MODE" = "check" ]; then
   _tg_msg "$MSG"
 elif [ "$MODE" = "variant-failure" ]; then
   : "${RUN_URL:?}" "${RUN_NUMBER:?}" "${VARIANT:?}"
-  LOG_FILE="/tmp/build_${SOURCE_TYPE:-gki}.log"
+  LOG_FILE="/tmp/build_${SOURCE_TYPE:-samsung}_${DEVICE_MODEL:-sm8550}.log"
+  [ -f "$LOG_FILE" ] || LOG_FILE="/tmp/build_${SOURCE_TYPE:-samsung}.log"
   ERRORS=""
   if [ -f "$LOG_FILE" ]; then
     ERRORS=$(grep -E " error:" "$LOG_FILE" | sed 's|.*/kernel_src/||; s/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g' | awk '!seen[$0]++' | tail -20 | head -c 1800)
