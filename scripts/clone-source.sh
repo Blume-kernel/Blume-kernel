@@ -8,27 +8,29 @@ mkdir -p "$KERNEL_SRC"
 
 case "$SOURCE_TYPE" in
 
-  moto)
-    MOTO_REPO="https://github.com/ctOS-rtwo/android_kernel_motorola_sm8550"
+  samsung)
+    SAMSUNG_REPO="https://github.com/LineageOS/android_kernel_samsung_sm8550.git"
     PINS_FILE="${WORK_DIR:-$(pwd)}/sources/source-pins.json"
-    MOTO_COMMIT=$(jq -r '.moto_commit // "13a9dd56c42b7d708542afab690ee7e419f0dc3a"' "$PINS_FILE" 2>/dev/null || echo "13a9dd56c42b7d708542afab690ee7e419f0dc3a")
-    if [ "${MOTO_CACHE_HIT}" = "true" ] && [ -d "$KERNEL_SRC/.git" ]; then
-      echo "[Moto] Cache hit — fetching commit $MOTO_COMMIT ..."
-      git -C "$KERNEL_SRC" remote set-url origin "$MOTO_REPO"
+    SAMSUNG_BRANCH=$(jq -r '.samsung_branch // "lineage-24.0"' "$PINS_FILE" 2>/dev/null || echo "lineage-24.0")
+    SAMSUNG_COMMIT=$(jq -r '.samsung_commit // ""' "$PINS_FILE" 2>/dev/null || echo "")
+    TARGET_REF="${SAMSUNG_COMMIT:-$SAMSUNG_BRANCH}"
+    if [ "${SAMSUNG_CACHE_HIT}" = "true" ] && [ -d "$KERNEL_SRC/.git" ]; then
+      echo "[Samsung] Cache hit — fetching $TARGET_REF ..."
+      git -C "$KERNEL_SRC" remote set-url origin "$SAMSUNG_REPO"
       for attempt in 1 2 3; do
-        git -C "$KERNEL_SRC" fetch origin --depth=1 "$MOTO_COMMIT" && \
+        git -C "$KERNEL_SRC" fetch origin --depth=1 "$TARGET_REF" && \
           git -C "$KERNEL_SRC" reset --hard FETCH_HEAD && \
           git -C "$KERNEL_SRC" clean -fdx && break
         echo "⚠️ Fetch attempt $attempt failed, retrying in 30s..."
         sleep 30
       done
     else
-      echo "[Moto] Cloning $MOTO_REPO @ $MOTO_COMMIT ..."
+      echo "[Samsung] Cloning $SAMSUNG_REPO @ $TARGET_REF ..."
       for attempt in 1 2 3; do
         rm -rf "$KERNEL_SRC" && mkdir -p "$KERNEL_SRC"
         git -C "$KERNEL_SRC" init -q && \
-          git -C "$KERNEL_SRC" remote add origin "$MOTO_REPO" && \
-          git -C "$KERNEL_SRC" fetch origin --depth=1 "$MOTO_COMMIT" && \
+          git -C "$KERNEL_SRC" remote add origin "$SAMSUNG_REPO" && \
+          git -C "$KERNEL_SRC" fetch origin --depth=1 "$TARGET_REF" && \
           git -C "$KERNEL_SRC" checkout -f FETCH_HEAD && break
         echo "⚠️ Attempt $attempt failed, retrying in 30s..."
         sleep 30

@@ -66,14 +66,15 @@ if [ "$MODE" = "success" ]; then
   [ "$BUILD_TYPE" = "testing" ] && { ICON="🧪"; LABEL="Testing build"; } || { ICON="✅"; LABEL="Build success"; }
 
   MSG="<b>${ICON} ${LABEL}</b>"$'\n\n'
-  MSG="${MSG}<b>🔄</b> Blume-kernel · rtwo · run #${RUN_NUMBER}"$'\n'
+  MSG="${MSG}<b>🔄</b> Blume-kernel · Samsung SM8550 · run #${RUN_NUMBER}"$'\n'
+  MSG="${MSG}<b>📱</b> dm1q · dm2q · dm3q"$'\n'
   MSG="${MSG}<b>🏷️</b> <code>${DISPLAY_TAG}</code>"$'\n'
   MSG="${MSG}<b>🐧</b> <code>${UNAME_STR}</code>"$'\n'
   MSG="${MSG}<b>⏱️</b> $((DURATION/60))m $((DURATION%60))s"$'\n'
   MSG="${MSG}<b>🔨</b> <a href='https://github.com/${GITHUB_REPOSITORY}/commit/${SHA}'>${SHORT_SHA}</a>"$'\n\n'
   MSG="${MSG}<b>📦 Variants</b>"$'\n'
-  MSG="${MSG}• KSU-Next + SUSFS"$'\n'
-  MSG="${MSG}• Vanilla"$'\n'
+  MSG="${MSG}• KSU-Next + SUSFS (dm1q, dm2q, dm3q)"$'\n'
+  MSG="${MSG}• Vanilla (dm1q, dm2q, dm3q)"$'\n'
   MSG="${MSG}<b>📦 SUSFS</b> <code>${DISPLAY_SUSFS}</code>"$'\n\n'
   MSG="${MSG}<b>📋</b> ${DATE_STR} · ${BUILD_TYPE}"$'\n'
   MSG="${MSG}<b>🔗</b> <a href='${RELEASE_URL}'>Release</a> · <a href='${RUN_URL}'>Logs</a>"
@@ -97,7 +98,7 @@ elif [ "$MODE" = "failure" ]; then
   STATUS="${BUILD_STATUS:-failed}"
   [ "$STATUS" = "cancelled" ] && { ICON="⚠️"; LABEL="Cancelled"; } || { ICON="❌"; LABEL="Build failed"; }
   MSG="<b>${ICON} ${LABEL}</b>"$'\n\n'
-  MSG="${MSG}<b>🔄</b> Blume-kernel · run #${RUN_NUMBER}"$'\n'
+  MSG="${MSG}<b>🔄</b> Blume-kernel (Samsung SM8550) · run #${RUN_NUMBER}"$'\n'
   MSG="${MSG}<b>🕐</b> $(date -u +'%Y-%m-%d %H:%M UTC')"$'\n'
   MSG="${MSG}<b>🔗</b> <a href='${RUN_URL}'>Logs</a>"
   _tg_msg "$MSG"
@@ -107,7 +108,10 @@ elif [ "$MODE" = "check" ]; then
   [ "${HAS_UPDATE:-false}" = "true" ] && STATUS_LINE="<b>🆕 Updates available</b>" || STATUS_LINE="<b>✅ All sources up to date</b>"
   MSG="<b>🔍 Source update check</b>"$'\n\n'
   MSG="${MSG}${STATUS_LINE}"$'\n\n'
-  MSG="${MSG}<b>Moto 5.15:</b> <code>${CHECK_MOTO_SUB:-?}</code>"$'\n'
+  MSG="${MSG}<b>Samsung SM8550:</b> <code>${CHECK_SAMSUNG_COMMIT:0:9}</code> (<code>${CHECK_SAMSUNG_SUB:-?}</code>)"$'\n'
+  BASE_SHORT="${CHECK_GKI_LTS_BASE:0:9}"
+  [ -n "$BASE_SHORT" ] || BASE_SHORT="?"
+  MSG="${MSG}<b>LTS base:</b> <code>${BASE_SHORT}</code> (tree <code>${CHECK_SAMSUNG_TREE_SUB:-?}</code>)"$'\n'
   MSG="${MSG}<b>KSU-Next:</b> <code>${CHECK_KSUN_TAG:-?}</code>"$'\n'
   MSG="${MSG}<b>WildKernels:</b> <code>${CHECK_WILDKERNELS_COMMIT:0:9}</code>"$'\n'
   MSG="${MSG}<b>SUSFS:</b> <code>${DISPLAY_SUSFS_TAG}</code>"$'\n'
@@ -121,7 +125,8 @@ elif [ "$MODE" = "check" ]; then
   _tg_msg "$MSG"
 elif [ "$MODE" = "variant-failure" ]; then
   : "${RUN_URL:?}" "${RUN_NUMBER:?}" "${VARIANT:?}"
-  LOG_FILE="/tmp/build_${SOURCE_TYPE:-gki}.log"
+  LOG_FILE="/tmp/build_${SOURCE_TYPE:-samsung}_${DEVICE_MODEL:-sm8550}.log"
+  [ -f "$LOG_FILE" ] || LOG_FILE="/tmp/build_${SOURCE_TYPE:-samsung}.log"
   ERRORS=""
   if [ -f "$LOG_FILE" ]; then
     ERRORS=$(grep -E " error:" "$LOG_FILE" | sed 's|.*/kernel_src/||; s/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g' | awk '!seen[$0]++' | tail -20 | head -c 1800)

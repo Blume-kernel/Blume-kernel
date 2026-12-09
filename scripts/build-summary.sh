@@ -29,9 +29,10 @@ esac
 
 echo "Build summary"
 echo "Variant : $VARIANT"
+echo "Device  : ${DEVICE_MODEL:-sm8550}"
 echo "Type    : $BUILD_BADGE"
 echo "Kernel  : ${KERNEL_VERSION:-unknown}"
-echo "Source  : $SOURCE_TYPE"
+echo "Source  : $SOURCE_TYPE (LineageOS/android_kernel_samsung_sm8550)"
 echo "Root    : $KSU_LABEL"
 echo "SUSFS   : $SUSFS_NOTE"
 echo "BBG     : $BBG"

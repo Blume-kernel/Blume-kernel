@@ -40,7 +40,7 @@ else
   IS_PRERELEASE="false"
 fi
 
-RELEASE_NAME="Blume-kernel-rtwo"
+RELEASE_NAME="Blume-kernel-sm8550 (dm1q / dm2q / dm3q)"
 ENCODED_TAG=$(echo "$RELEASE_TAG" | sed 's/+/%2B/g')
 RELEASE_URL="https://github.com/${GITHUB_REPOSITORY}/releases/tag/${ENCODED_TAG}"
 

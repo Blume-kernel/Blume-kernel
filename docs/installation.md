@@ -2,10 +2,15 @@
 
 > ⚠️ **Flash via OrangeFox / TWRP only.**
 
-1. Download a ZIP from [Releases](../../releases)
+1. Download the ZIP for your exact model from [Releases](../../releases)
+   - `dm1q` → Galaxy S23
+   - `dm2q` → Galaxy S23+
+   - `dm3q` → Galaxy S23 Ultra
 2. Boot into recovery
 3. Flash the ZIP
 4. Reboot
+
+> The installer checks the device model and aborts on a mismatch. Never flash a ZIP built for another variant.
 
 > Using **Magisk**? Re-patch your boot image after flashing.
 

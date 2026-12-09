@@ -1,8 +1,8 @@
 # About
 
-**Blume-kernel** is an automated kernel project for the Motorola Edge 40 Pro (rtwo) — Snapdragon 8 Gen 2 / SM8550.
+**Blume-kernel** is an automated kernel project for the Samsung Galaxy S23 series — Snapdragon 8 Gen 2 / SM8550.
 
-The project is based on the original rtwo build system and is maintained by **joao-lisa**.
+Supported models: **Galaxy S23 (`dm1q`)**, **Galaxy S23+ (`dm2q`)** and **Galaxy S23 Ultra (`dm3q`)**. The project builds on the LineageOS SM8550 kernel and is maintained by **joao-lisa**.
 
 ---
 
@@ -16,7 +16,7 @@ The build system focuses on reproducible CI builds, GKI compatibility and Kernel
 
 ## Stack
 
-- Kernel: Motorola `SM8550` (`android13-5.15-lts` 5.15.226+)
+- Kernel: LineageOS `android_kernel_samsung_sm8550` (`lineage-24.0`, `android13-5.15-lts` 5.15.220 base → 5.15.227 LTS)
 - Root: KernelSU-Next v3.4.2 / Vanilla
 - SUSFS v2.4.0 for filesystem spoofing
 - Extras: Droidspaces, NTSync, Baseband-Guard LSM, LRNG, BORE scheduler

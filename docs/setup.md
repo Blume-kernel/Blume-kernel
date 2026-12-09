@@ -16,7 +16,7 @@
 
 ## Running a Build
 
-Actions tab → **Build Kernels — AIO** → **Run workflow**
+Actions tab → **build blume-kernel (samsung sm8550)** → **Run workflow**
 
 **Inputs:**
 
@@ -25,6 +25,6 @@ Actions tab → **Build Kernels — AIO** → **Run workflow**
 | `ZIP packaging` | `per-variant` · `aio` · `both` | `per-variant` |
 | `Build type` | `stable` · `testing` | `stable` |
 
-**Variants built per run:** Blume-KSU-Next · Blume-Vanilla
+**Variants built per run:** Blume-KSU-Next · Blume-Vanilla, each for `dm1q`, `dm2q` and `dm3q` (6 builds)
 
 > `testing` builds append `-testing` to the ZIP name and mark the GitHub release as pre-release.

@@ -5,6 +5,7 @@ set -e
 : "${KSU_TYPE:?}"
 : "${WORK_DIR:?}"
 : "${BUILD_TYPE:-stable}"
+: "${DEVICE_MODEL:=sm8550}"
 
 AK3_REPO="https://github.com/osm0sis/AnyKernel3"
 IMAGE="${WORK_DIR}/out/dist/Image"
@@ -16,7 +17,7 @@ _raw=$([ -f "$VERSION_FILE" ] && tr -d '[:space:]' < "$VERSION_FILE" || echo "5.
 KERNEL_VERSION=$(echo "$_raw" | grep -oP '^\d+\.\d+\.\d+' || echo "$_raw")
 
 case "$SOURCE_TYPE" in
-  moto) SRC_LABEL="Blume-kernel" ;;
+  samsung) SRC_LABEL="Blume-kernel" ;;
   *) SRC_LABEL="${SOURCE_TYPE^^}" ;;
 esac
 
@@ -28,11 +29,11 @@ esac
 
 [ "$BUILD_TYPE" = "testing" ] && SUFFIX="-testing" || SUFFIX=""
 BUILD_DATE=$(date +'%Y%m%d')
-ZIP_NAME="AK3-${SRC_LABEL}-${KSU_LABEL}-${KERNEL_VERSION}-$(date +'%Y-%m')${SUFFIX}.zip"
+ZIP_NAME="AK3-${SRC_LABEL}-${DEVICE_MODEL}-${KSU_LABEL}-${KERNEL_VERSION}-$(date +'%Y-%m')${SUFFIX}.zip"
 
 case "$KSU_TYPE" in
-  ksun) IMAGE_NAME="Image.blume.ksu" ;;
-  none) IMAGE_NAME="Image.blume.vanilla" ;;
+  ksun) IMAGE_NAME="Image.blume.${DEVICE_MODEL}.ksu" ;;
+  none) IMAGE_NAME="Image.blume.${DEVICE_MODEL}.vanilla" ;;
   *) IMAGE_NAME="Image" ;;
 esac
 
@@ -41,6 +42,16 @@ git clone --depth=1 "$AK3_REPO" ak3_tmp
 AK3_SCRIPT="${WORK_DIR}/scripts/anykernel.sh"
 [ -f "$AK3_SCRIPT" ] || { echo "[ERROR] AnyKernel installer not found: $AK3_SCRIPT"; exit 1; }
 cp "$AK3_SCRIPT" ak3_tmp/anykernel.sh
+
+# Restrict per-model ZIP device assertions to the target model
+case "$DEVICE_MODEL" in
+  dm1q|dm2q|dm3q)
+    sed -i "s|^kernel\.string=.*|kernel.string=Blume-kernel \| ${DEVICE_MODEL} \| SM8550|" ak3_tmp/anykernel.sh
+    sed -i '/^device\.name[0-9]*=/d' ak3_tmp/anykernel.sh
+    sed -i "/^do\.cleanuponabort=/a device.name1=${DEVICE_MODEL}\ndevice.name2=${DEVICE_MODEL}xxx" ak3_tmp/anykernel.sh
+    ;;
+esac
+
 grep -Fqx 'supported.versions=13-17' ak3_tmp/anykernel.sh || { echo "[ERROR] Installer has incorrect Android support metadata"; exit 1; }
 grep -Eq '^[[:space:]]*split_boot[[:space:]]*$' ak3_tmp/anykernel.sh || { echo "[ERROR] Installer does not read the boot image"; exit 1; }
 grep -Eq '^[[:space:]]*flash_boot[[:space:]]*$' ak3_tmp/anykernel.sh || { echo "[ERROR] Installer does not flash the kernel image"; exit 1; }

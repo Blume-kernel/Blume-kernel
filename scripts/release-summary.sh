@@ -19,12 +19,13 @@ for ZIP in ./release_zips/AK3-*.zip; do
 done
 
 SUMMARY=""
-SUMMARY="${SUMMARY}# Blume-kernel rtwo — build summary"$'\n\n'
+SUMMARY="${SUMMARY}# Blume-kernel Samsung SM8550 (dm1q / dm2q / dm3q) — build summary"$'\n\n'
 SUMMARY="${SUMMARY}| | |"$'\n'
 SUMMARY="${SUMMARY}|---|---|"$'\n'
 SUMMARY="${SUMMARY}| **Build** | Run #${GITHUB_RUN_NUMBER} · ${BUILD_LABEL} |"$'\n'
 SUMMARY="${SUMMARY}| **Tag** | \`${RELEASE_TAG}\` |"$'\n'
-SUMMARY="${SUMMARY}| **Kernel base** | \`${KERNEL_VERSION}\` |"$'\n'
+SUMMARY="${SUMMARY}| **Kernel base** | \`${KERNEL_VERSION}\` (\`LineageOS/android_kernel_samsung_sm8550\`) |"$'\n'
+SUMMARY="${SUMMARY}| **Devices** | \`dm1q\` (S23) · \`dm2q\` (S23+) · \`dm3q\` (S23 Ultra) |"$'\n'
 SUMMARY="${SUMMARY}| **Commit** | [\`${SHORT_SHA}\`](${COMMIT_URL}) |"$'\n'
 SUMMARY="${SUMMARY}| **Date** | ${DATE_NOW} |"$'\n'
 SUMMARY="${SUMMARY}| **Pack mode** | ${ZIP_MODE:-per-variant} |"$'\n\n'
@@ -37,9 +38,9 @@ SUMMARY="${SUMMARY}| SUSFS module | \`${SUSFS_VERSION}\` | [Download](${SUSFS_MO
 
 SUMMARY="${SUMMARY}## Features"$'\n\n'
 SUMMARY="${SUMMARY}- SUSFS v2.4.0"$'\n'
-SUMMARY="${SUMMARY}- BBRv3 (default), BBR and Westwood TCP"$'\n'
+SUMMARY="${SUMMARY}- BBRv3 (default), BBR, BIC and Westwood TCP"$'\n'
 SUMMARY="${SUMMARY}- BBG on the KSU-Next variant"$'\n'
-SUMMARY="${SUMMARY}- NTSync & LRNG"$'\n'
+SUMMARY="${SUMMARY}- BORE CPU scheduler, NTSync & LRNG"$'\n'
 SUMMARY="${SUMMARY}- Neutron Clang + Thin LTO"$'\n'
 SUMMARY="${SUMMARY}- Droidspaces"$'\n\n'
 

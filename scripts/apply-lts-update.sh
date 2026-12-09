@@ -7,17 +7,49 @@ set -e
 PINS_FILE="${WORK_DIR}/sources/source-pins.json"
 [ -f "$PINS_FILE" ] || { echo "[SKIP] No source-pins.json found"; exit 0; }
 
-TARGET_SUB=$(jq -r '.moto_sublevel // ""' "$PINS_FILE")
-BASE_LTS=$(jq -r '.gki_lts_base_commit // "0d108e1e8c7b51616fafc1e0c9bef100c9d97d86"' "$PINS_FILE")
+. "$(dirname "$0")/lts-resolve.sh"
+
+TARGET_SUB=$(jq -r '.samsung_sublevel // ""' "$PINS_FILE")
+PIN_BASE_LTS=$(jq -r '.gki_lts_base_commit // "56b6e17ad4b1ae9c93ee3935bff5ffe3ed378568"' "$PINS_FILE")
 TARGET_LTS=$(jq -r '.gki_lts_commit // ""' "$PINS_FILE")
 
 cd "$KERNEL_SRC"
 
-CUR_VER=$(awk -F' *= *' '/^VERSION / {v=$2} /^PATCHLEVEL / {p=$2} /^SUBLEVEL / {s=$2} END {if (v && p && s) print "v"v"."p"."s}' Makefile)
+CUR_VER=$(_makefile_version Makefile)
 echo "[LTS] Base kernel version: ${CUR_VER:-unknown} | Target: ${TARGET_SUB:-none}"
 
-if [ -z "$TARGET_LTS" ] || [ "$TARGET_LTS" = "null" ] || [ "$TARGET_LTS" = "$BASE_LTS" ] || [ "$CUR_VER" = "$TARGET_SUB" ]; then
-  echo "[LTS] Kernel already at target LTS (${CUR_VER}); nothing to apply"
+if [ -z "$TARGET_LTS" ] || [ "$TARGET_LTS" = "null" ] || [ "$TARGET_LTS" = "$PIN_BASE_LTS" ]; then
+  echo "[LTS] No target LTS commit pinned; nothing to apply"
+  exit 0
+fi
+
+CUR_NUM=$(_version_num "$CUR_VER")
+TGT_NUM=$(_version_num "$TARGET_SUB")
+if [ -n "$CUR_NUM" ] && [ -n "$TGT_NUM" ] && [ "$CUR_NUM" -ge "$TGT_NUM" ]; then
+  echo "[LTS] Kernel ${CUR_VER} is already at or ahead of target ${TARGET_SUB}; nothing to apply"
+  exit 0
+fi
+
+# Derive the diff base from the version actually checked out in the Samsung tree.
+# This prevents a vendor branch bump (e.g. 5.15.220 -> 5.15.223) from replaying
+# patches that are already merged when the pinned base commit is stale.
+BASE_LTS=""
+PIN_BASE_VER=$(_lts_version_of "$PIN_BASE_LTS" || true)
+if [ "$PIN_BASE_VER" = "$CUR_VER" ]; then
+  BASE_LTS="$PIN_BASE_LTS"
+else
+  echo "[LTS] Pinned base ${PIN_BASE_LTS:0:12} is ${PIN_BASE_VER:-unknown}, tree is ${CUR_VER:-unknown}; resolving matching LTS base ..."
+  BASE_LTS=$(_lts_commit_for_version "$CUR_VER" || true)
+  if [ -n "$BASE_LTS" ]; then
+    echo "[LTS] Derived base commit for ${CUR_VER}: ${BASE_LTS:0:12}"
+  else
+    echo "[WARN] Could not derive an LTS base for ${CUR_VER}; falling back to pin ${PIN_BASE_LTS:0:12}"
+    BASE_LTS="$PIN_BASE_LTS"
+  fi
+fi
+
+if [ "$BASE_LTS" = "$TARGET_LTS" ]; then
+  echo "[LTS] Base and target commits match (${BASE_LTS:0:12}); nothing to apply"
   exit 0
 fi
 
@@ -25,8 +57,8 @@ PATCH_B64="/tmp/gki_lts_diff.b64"
 PATCH_RAW="/tmp/gki_lts_diff.patch"
 rm -f "$PATCH_B64" "$PATCH_RAW"
 
-DIFF_URL="https://android.googlesource.com/kernel/common/+diff/${BASE_LTS}..${TARGET_LTS}?format=TEXT"
-echo "[LTS] Fetching Google android13-5.15-lts diff (${BASE_LTS:0:12}..${TARGET_LTS:0:12}) ..."
+DIFF_URL="${LTS_GITILES}/+diff/${BASE_LTS}..${TARGET_LTS}?format=TEXT"
+echo "[LTS] Fetching Google ${LTS_BRANCH} diff (${BASE_LTS:0:12}..${TARGET_LTS:0:12}) ..."
 curl -sfL --retry 3 --retry-delay 5 -o "$PATCH_B64" "$DIFF_URL"
 base64 -d "$PATCH_B64" > "$PATCH_RAW"
 rm -f "$PATCH_B64"
@@ -40,7 +72,15 @@ patch_path, target_sub = sys.argv[1], sys.argv[2]
 data = open(patch_path, "rb").read()
 
 chunks = re.split(b"(?=^diff --git )", data, flags=re.M)
-applied = skipped = failed = 0
+applied = already = skipped = failed = 0
+
+def _run(args, chunk):
+    return subprocess.run(
+        args,
+        input=chunk,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
 
 for chunk in chunks:
     if not chunk.startswith(b"diff --git "):
@@ -60,37 +100,32 @@ for chunk in chunks:
         skipped += 1
         continue
 
-    dry = subprocess.run(
-        ["patch", "-p1", "--dry-run", "--forward", "--batch", "--fuzz=3"],
-        input=chunk,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
-    if dry.returncode == 0:
-        res = subprocess.run(
-            ["patch", "-p1", "--forward", "--batch", "--fuzz=3"],
-            input=chunk,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-        if res.returncode == 0:
+    if _run(["patch", "-p1", "--dry-run", "--forward", "--batch", "--fuzz=3"], chunk).returncode == 0:
+        if _run(["patch", "-p1", "--forward", "--batch", "--fuzz=3"], chunk).returncode == 0:
             applied += 1
         else:
             failed += 1
+            print(f"[LTS-SKIP] conflict in {target_f}")
+    elif _run(["patch", "-p1", "--dry-run", "--reverse", "--forward", "--batch", "--fuzz=3"], chunk).returncode == 0:
+        # Change is already present in the vendor tree (e.g. branch bump).
+        already += 1
     else:
         failed += 1
         print(f"[LTS-SKIP] conflict in {target_f}")
 
-# Ensure Makefile SUBLEVEL matches target_sub (e.g. v5.15.226 -> 226) even if Makefile had minor context drift
-m_sub = re.match(r"^v?\d+\.\d+\.(\d+)$", target_sub.strip())
-if m_sub:
-    sub = m_sub.group(1)
-    mk = open("Makefile", "r", encoding="utf-8", errors="replace").read()
-    mk_new = re.sub(r"^SUBLEVEL\s*=\s*\d+", f"SUBLEVEL = {sub}", mk, count=1, flags=re.M)
-    if mk_new != mk:
-        open("Makefile", "w", encoding="utf-8").write(mk_new)
+# Only bump the localversion SUBLEVEL when the tree actually received the target changes.
+if applied + already > 0:
+    m_sub = re.match(r"^v?\d+\.\d+\.(\d+)$", target_sub.strip())
+    if m_sub:
+        sub = m_sub.group(1)
+        mk = open("Makefile", "r", encoding="utf-8", errors="replace").read()
+        mk_new = re.sub(r"^SUBLEVEL\s*=\s*\d+", f"SUBLEVEL = {sub}", mk, count=1, flags=re.M)
+        if mk_new != mk:
+            open("Makefile", "w", encoding="utf-8").write(mk_new)
+else:
+    print("[LTS] No target changes applied; leaving Makefile SUBLEVEL unchanged")
 
-print(f"[LTS] Applied {applied} file diffs, skipped {skipped}, conflicts skipped {failed}")
+print(f"[LTS] Applied {applied} file diffs, already present {already}, skipped {skipped}, conflicts {failed}")
 PY
 
 rm -f "$PATCH_RAW"

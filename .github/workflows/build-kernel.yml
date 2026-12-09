@@ -4,6 +4,7 @@ on:
   workflow_call:
     inputs:
       variant_name:  { type: string, required: true }
+      device_model:  { type: string, required: true }
       source_type:   { type: string, required: true }
       ksu_type:      { type: string, required: true }
       zip_prefix:    { type: string, required: true }
@@ -24,8 +25,9 @@ jobs:
     name: "${{ inputs.variant_name }}"
     runs-on: ubuntu-latest
     env:
-      WORK_DIR:   ${{ github.workspace }}
-      KERNEL_SRC: ${{ github.workspace }}/kernel_src
+      WORK_DIR:     ${{ github.workspace }}
+      KERNEL_SRC:   ${{ github.workspace }}/kernel_src
+      DEVICE_MODEL: ${{ inputs.device_model }}
 
     steps:
       - name: "📦 Checkout"
@@ -36,31 +38,32 @@ jobs:
       - name: "🛠️ Setup env"
         uses: ./.github/actions/setup-env
 
-      - name: "📌 Read Moto source pin"
-        id: moto-pin
+      - name: "📌 Read Samsung source pin"
+        id: samsung-pin
         run: |
-          echo "hash=$(jq -r '.moto_commit // .moto_sublevel' sources/source-pins.json)" >> $GITHUB_OUTPUT
+          echo "hash=$(jq -r '.samsung_commit // .samsung_branch // .samsung_sublevel' sources/source-pins.json)" >> $GITHUB_OUTPUT
 
-      - name: "📦 Restore Moto source cache"
-        id: moto-src-cache
+      - name: "📦 Restore Samsung source cache"
+        id: samsung-src-cache
         uses: actions/cache/restore@v4
         with:
           path: ${{ env.KERNEL_SRC }}
-          key: moto-source-${{ steps.moto-pin.outputs.hash }}
-          restore-keys: moto-source-
+          key: samsung-sm8550-source-${{ steps.samsung-pin.outputs.hash }}
+          restore-keys: samsung-sm8550-source-
 
       - name: "🌟 Clone kernel source"
         env:
-          SOURCE_TYPE:    ${{ inputs.source_type }}
-          KSU_TYPE:       ${{ inputs.ksu_type }}
-          MOTO_CACHE_HIT: ${{ steps.moto-src-cache.outputs.cache-hit }}
+          SOURCE_TYPE:       ${{ inputs.source_type }}
+          KSU_TYPE:          ${{ inputs.ksu_type }}
+          SAMSUNG_CACHE_HIT: ${{ steps.samsung-src-cache.outputs.cache-hit }}
         run: bash scripts/clone-source.sh
 
-      - name: "💾 Save Moto source cache"
+      - name: "💾 Save Samsung source cache"
+        if: steps.samsung-src-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: ${{ env.KERNEL_SRC }}
-          key: moto-source-${{ steps.moto-pin.outputs.hash }}
+          key: samsung-sm8550-source-${{ steps.samsung-pin.outputs.hash }}
 
       - name: "⬆️ Apply Android 13 5.15 LTS upstream update"
         run: bash scripts/apply-lts-update.sh
@@ -89,8 +92,9 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ~/.ccache
-          key: ccache-${{ inputs.source_type }}-${{ inputs.ksu_type }}-${{ hashFiles('sources/source-pins.json', 'scripts/setup-toolchain.sh') }}
+          key: ccache-${{ inputs.source_type }}-${{ inputs.device_model }}-${{ inputs.ksu_type }}-${{ hashFiles('sources/source-pins.json', 'scripts/setup-toolchain.sh') }}
           restore-keys: |
+            ccache-${{ inputs.source_type }}-${{ inputs.device_model }}-${{ inputs.ksu_type }}-
             ccache-${{ inputs.source_type }}-${{ inputs.ksu_type }}-
 
       - name: "🔧 Setup toolchain"
@@ -181,9 +185,9 @@ jobs:
         run: |
           SHORT_SHA="${{ github.sha }}"
           SHORT_SHA="${SHORT_SHA:0:8}"
-          python3 - "$SHORT_SHA" <<'PY'
+          python3 - "$SHORT_SHA" "${{ inputs.device_model }}" <<'PY'
           import re, sys
-          sha = sys.argv[1]
+          sha, model = sys.argv[1], sys.argv[2]
           p = "./scripts/setlocalversion"
           txt = open(p).read()
           txt = re.sub(
@@ -194,18 +198,20 @@ jobs:
               flags=re.S,
           )
           txt = txt.replace('if test -n "${BUILD_NUMBER}"; then', "if false; then")
-          txt = re.sub(r'echo "\$res"\s*$', f'echo "-Blume-Kernel-{sha}"\n', txt)
+          txt = re.sub(r'echo "\$res"\s*$', f'echo "-Blume-Kernel-{model}-{sha}"\n', txt)
           open(p, "w").write(txt)
           PY
           rm -f .scmversion
           KERNEL_TIMESTAMP=$(git log -1 --format=%ct)
           echo "KBUILD_BUILD_TIMESTAMP=$(date -u -d @${KERNEL_TIMESTAMP} +'%a %b %d %T UTC %Y')" >> $GITHUB_ENV
           echo "SOURCE_DATE_EPOCH=${KERNEL_TIMESTAMP}" >> $GITHUB_ENV
+
       - name: "build kernel"
         id: build
         timeout-minutes: 50
         env:
           SOURCE_TYPE:  ${{ inputs.source_type }}
+          DEVICE_MODEL: ${{ inputs.device_model }}
           KSU_TYPE:     ${{ inputs.ksu_type }}
           DEFCONFIG:    ${{ inputs.defconfig }}
           CLO_FRAGMENT: ${{ inputs.clo_fragment }}
@@ -217,7 +223,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ~/.ccache
-          key: ccache-${{ inputs.source_type }}-${{ inputs.ksu_type }}-${{ hashFiles('sources/source-pins.json', 'scripts/setup-toolchain.sh') }}
+          key: ccache-${{ inputs.source_type }}-${{ inputs.device_model }}-${{ inputs.ksu_type }}-${{ hashFiles('sources/source-pins.json', 'scripts/setup-toolchain.sh') }}
 
       - name: "🔍 Verify kernel"
         run: bash scripts/verify-kernel.sh
@@ -225,11 +231,12 @@ jobs:
       - name: "build summary"
         if: always()
         env:
-          VARIANT:     ${{ inputs.variant_name }}
-          KSU_TYPE:    ${{ inputs.ksu_type }}
-          SOURCE_TYPE: ${{ inputs.source_type }}
-          BUILD_TYPE:  ${{ inputs.build_type }}
-          RUN_URL:     "https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          VARIANT:      ${{ inputs.variant_name }}
+          DEVICE_MODEL: ${{ inputs.device_model }}
+          KSU_TYPE:     ${{ inputs.ksu_type }}
+          SOURCE_TYPE:  ${{ inputs.source_type }}
+          BUILD_TYPE:   ${{ inputs.build_type }}
+          RUN_URL:      "https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
         run: bash scripts/build-summary.sh
 
       - name: "📣 Notify variant failure"
@@ -237,19 +244,21 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN || vars.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID:   ${{ secrets.TELEGRAM_CHAT_ID || vars.TELEGRAM_CHAT_ID }}
-          VARIANT:     ${{ inputs.variant_name }}
-          SOURCE_TYPE: ${{ inputs.source_type }}
-          BUILD_TYPE:  ${{ inputs.build_type }}
-          RUN_URL:     "https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-          RUN_NUMBER:  ${{ github.run_number }}
+          VARIANT:      ${{ inputs.variant_name }}
+          DEVICE_MODEL: ${{ inputs.device_model }}
+          SOURCE_TYPE:  ${{ inputs.source_type }}
+          BUILD_TYPE:   ${{ inputs.build_type }}
+          RUN_URL:      "https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          RUN_NUMBER:   ${{ github.run_number }}
         run: bash scripts/notify.sh variant-failure
 
       - name: "pack zip"
         env:
-          ZIP_PREFIX:  ${{ inputs.zip_prefix }}
-          KSU_TYPE:    ${{ inputs.ksu_type }}
-          BUILD_TYPE:  ${{ inputs.build_type }}
-          SOURCE_TYPE: ${{ inputs.source_type }}
+          ZIP_PREFIX:   ${{ inputs.zip_prefix }}
+          DEVICE_MODEL: ${{ inputs.device_model }}
+          KSU_TYPE:     ${{ inputs.ksu_type }}
+          BUILD_TYPE:   ${{ inputs.build_type }}
+          SOURCE_TYPE:  ${{ inputs.source_type }}
         run: bash scripts/pack-zip.sh
 
       - name: "🏷️ Capture uname"

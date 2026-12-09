@@ -32,8 +32,9 @@ jobs:
         if: env.HAS_UPDATE == 'true'
         run: |
           jq -n \
-            --arg moto       "$CHECK_MOTO_SUB" \
-            --arg moto_sha   "$CHECK_MOTO_COMMIT" \
+            --arg branch     "$CHECK_SAMSUNG_BRANCH" \
+            --arg samsung    "$CHECK_SAMSUNG_SUB" \
+            --arg samsung_sha "$CHECK_SAMSUNG_COMMIT" \
             --arg lts_base   "$CHECK_GKI_LTS_BASE" \
             --arg lts_sha    "$CHECK_GKI_LTS_COMMIT" \
             --arg ksun       "$CHECK_KSUN_TAG" \
@@ -41,8 +42,9 @@ jobs:
             --arg susfs_kver "$CHECK_SUSFS_KERNEL_VER" \
             --arg wild       "$CHECK_WILDKERNELS_COMMIT" \
             '{
-              moto_sublevel:        $moto,
-              moto_commit:          $moto_sha,
+              samsung_branch:       $branch,
+              samsung_sublevel:     $samsung,
+              samsung_commit:       $samsung_sha,
               gki_lts_base_commit:  $lts_base,
               gki_lts_commit:       $lts_sha,
               ksun_tag:             $ksun,
@@ -54,7 +56,7 @@ jobs:
           git config user.name  "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add sources/source-pins.json
-          git commit -m "chore: update source pins (${CHECK_MOTO_SUB}) [skip ci]"
+          git commit -m "chore: update source pins (${CHECK_SAMSUNG_SUB}) [skip ci]"
           git push
 
       - name: "🚀 Trigger auto-build on updated branch"

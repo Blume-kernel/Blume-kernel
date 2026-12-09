@@ -1,8 +1,7 @@
-name: "build blume-kernel"
+name: "build blume-kernel (samsung sm8550)"
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
-
 
 on:
   workflow_call:
@@ -54,25 +53,61 @@ jobs:
       fail-fast: false
       matrix:
         variant:
-          - name:      "Blume-kernel KSU-Next"
-            source:    "moto"
-            ksu:       "ksun"
-            prefix:    "Blume-kernel_KSU-Next"
-            artifact:  "blume-kernel-ksu-next"
-            defconfig: "gki_defconfig"
-            clo_fragment: "vendor/kalama_GKI.config"
+          # Samsung Galaxy S23 (dm1q)
+          - name:         "Blume-kernel dm1q KSU-Next"
+            device_model: "dm1q"
+            source:       "samsung"
+            ksu:          "ksun"
+            prefix:       "Blume-kernel_dm1q_KSU-Next"
+            artifact:     "blume-kernel-dm1q-ksu-next"
+            defconfig:    "dm1q_defconfig"
 
-          - name:      "Blume-kernel Vanilla"
-            source:    "moto"
-            ksu:       "none"
-            prefix:    "Blume-kernel_Vanilla"
-            artifact:  "blume-kernel-vanilla"
-            defconfig: "gki_defconfig"
-            clo_fragment: "vendor/kalama_GKI.config"
+          - name:         "Blume-kernel dm1q Vanilla"
+            device_model: "dm1q"
+            source:       "samsung"
+            ksu:          "none"
+            prefix:       "Blume-kernel_dm1q_Vanilla"
+            artifact:     "blume-kernel-dm1q-vanilla"
+            defconfig:    "dm1q_defconfig"
+
+          # Samsung Galaxy S23+ (dm2q)
+          - name:         "Blume-kernel dm2q KSU-Next"
+            device_model: "dm2q"
+            source:       "samsung"
+            ksu:          "ksun"
+            prefix:       "Blume-kernel_dm2q_KSU-Next"
+            artifact:     "blume-kernel-dm2q-ksu-next"
+            defconfig:    "dm2q_defconfig"
+
+          - name:         "Blume-kernel dm2q Vanilla"
+            device_model: "dm2q"
+            source:       "samsung"
+            ksu:          "none"
+            prefix:       "Blume-kernel_dm2q_Vanilla"
+            artifact:     "blume-kernel-dm2q-vanilla"
+            defconfig:    "dm2q_defconfig"
+
+          # Samsung Galaxy S23 Ultra (dm3q)
+          - name:         "Blume-kernel dm3q KSU-Next"
+            device_model: "dm3q"
+            source:       "samsung"
+            ksu:          "ksun"
+            prefix:       "Blume-kernel_dm3q_KSU-Next"
+            artifact:     "blume-kernel-dm3q-ksu-next"
+            defconfig:    "dm3q_defconfig"
+
+          - name:         "Blume-kernel dm3q Vanilla"
+            device_model: "dm3q"
+            source:       "samsung"
+            ksu:          "none"
+            prefix:       "Blume-kernel_dm3q_Vanilla"
+            artifact:     "blume-kernel-dm3q-vanilla"
+            defconfig:    "dm3q_defconfig"
 
     uses: ./.github/workflows/build-kernel.yml
     with:
       variant_name:  ${{ matrix.variant.name }}
+      device_model:  ${{ matrix.variant.device_model }}
       source_type:   ${{ matrix.variant.source }}
       ksu_type:      ${{ matrix.variant.ksu }}
       zip_prefix:    ${{ matrix.variant.prefix }}

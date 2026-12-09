@@ -6,13 +6,13 @@
 
 **joao-lisa** — Blume-kernel maintainer
 
-**superuseryu** — original rtwo kernel maintainer (Snapdragon 8 Gen 2 / SM8550)
+**superuseryu** — original rtwo build system (Snapdragon 8 Gen 2 / SM8550)
 
 ---
 
 ## Thanks & Credits
 
-- **[LineageOS](https://github.com/LineageOS)** — moto SM8550 kernel source, devicetrees & modules
+- **[LineageOS](https://github.com/LineageOS)** — Samsung SM8550 kernel source (`android_kernel_samsung_sm8550`), devicetrees & modules
 - **[Neutron Toolchains](https://github.com/Neutron-Toolchains/clang-build-catalogue)** — Neutron Clang toolchain builds
 - **[The Wild James](https://github.com/TheWildJames)** — kernel patches & build pipeline reference *(used with permission)*
 - **[KernelSU-Next](https://github.com/KernelSU-Next/KernelSU-Next)** — KSU-Next implementation
