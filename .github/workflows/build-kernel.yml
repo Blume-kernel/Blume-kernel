@@ -198,7 +198,7 @@ jobs:
               flags=re.S,
           )
           txt = txt.replace('if test -n "${BUILD_NUMBER}"; then', "if false; then")
-          txt = re.sub(r'echo "\$res"\s*$', f'echo "-Blume-Kernel-{model}-{sha}"\n', txt)
+          txt = re.sub(r'echo "\$res"\s*$', 'echo "-Blume-Kernel-dmq-' + sha + '"\n', txt)
           open(p, "w").write(txt)
           PY
           rm -f .scmversion
