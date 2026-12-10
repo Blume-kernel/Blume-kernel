@@ -180,7 +180,7 @@ jobs:
         working-directory: ${{ env.KERNEL_SRC }}
         run: |
           SHORT_SHA="${{ github.sha }}"
-          SHORT_SHA="${SHORT_SHA:0:8}"
+          SHORT_SHA="${SHORT_SHA:0:9}"
           python3 - "$SHORT_SHA" <<'PY'
           import re, sys
           sha = sys.argv[1]
@@ -188,15 +188,16 @@ jobs:
           txt = open(p).read()
           txt = re.sub(
               r"scm_version\(\)\n\{.*?\n\}",
-              'scm_version()\n{\n\tif test "$1" = "--short"; then\n\t\techo ""\n\t\treturn\n\tfi\n\tprintf "%s" "-' + sha + '"\n}',
+              'scm_version()\n{\n\tif test "$1" = "--short"; then\n\t\techo ""\n\t\treturn\n\tfi\n\tprintf "%s" "$KERNEL_TAG"\n}',
               txt,
               count=1,
               flags=re.S,
           )
           txt = txt.replace('if test -n "${BUILD_NUMBER}"; then', "if false; then")
-          txt = re.sub(r'echo "\$res"\s*$', f'echo "-Blume-Kernel-{sha}"\n', txt)
+          txt = re.sub(r'echo "\$res"\s*$', "echo \"$KERNEL_TAG\"\n", txt)
           open(p, "w").write(txt)
           PY
+          echo "KERNEL_TAG=-Blume-Kernel-rtwo-${SHORT_SHA}" >> "$GITHUB_ENV"
           rm -f .scmversion
           KERNEL_TIMESTAMP=$(git log -1 --format=%ct)
           echo "KBUILD_BUILD_TIMESTAMP=$(date -u -d @${KERNEL_TIMESTAMP} +'%a %b %d %T UTC %Y')" >> $GITHUB_ENV
