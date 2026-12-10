@@ -44,6 +44,18 @@ WILDKERNELS_PATCHES=(
 )
 
 for PATCH in "${WILDKERNELS_PATCHES[@]}"; do
+  # These three rewrite the same limitation block. Moto/GKI 5.15.221+ already ships
+  # the rewritten version (MIN_LIMIT_STORE_COUNT / cpumask_min_limit_store), so applying
+  # them there duplicates definitions and breaks drivers/cpufreq/cpufreq.c. Apply them
+  # only when the tree does not already have the rewritten code.
+  case "$PATCH" in
+    add_limitation_scaling_min_freq.patch|re_write_limitation_scaling_min_freq.patch|use_unlikely_wrap_cpufreq.patch)
+      if grep -q "MIN_LIMIT_STORE_COUNT\|cpumask_min_limit_store" drivers/cpufreq/cpufreq.c 2>/dev/null; then
+        echo "[SKIP] ${PATCH%.patch} — already present in the kernel tree"
+        continue
+      fi
+      ;;
+  esac
   apply_patch "$WILDKERNELS_BASE/$PATCH" "${PATCH%.patch}"
 done
 

@@ -19,7 +19,18 @@ apply_patch() {
   done < "$TMP"
   [ -n "$missing" ] && { echo "[SKIP] $NAME — missing:$missing"; rm -f "$TMP"; return 0; }
 
-  patch -p1 --dry-run --forward --fuzz=3 --quiet < "$TMP" 2>/dev/null || { echo "[SKIP] $NAME — already applied"; rm -f "$TMP"; return 0; }
+  # "already applied" = patch -R succeeds with the patch's exact base, i.e. the
+  # hunks are really in the file (no fuzz tolerance on the reverse check).
+  if patch -p1 --dry-run --reverse --fuzz=0 --quiet < "$TMP" 2>/dev/null; then
+    echo "[SKIP] $NAME — already applied"
+    rm -f "$TMP"; return 0
+  fi
+  if ! patch -p1 --dry-run --forward --fuzz=3 --quiet < "$TMP" 2>/dev/null; then
+    echo "[FAIL] $NAME — hunks do not apply cleanly (context changed?)"
+    rm -f "$TMP"
+    [ "$STRICT" = "1" ] && return 1
+    return 0
+  fi
 
   if patch -p1 --forward --fuzz=3 < "$TMP"; then
     echo "[OK]  $NAME"

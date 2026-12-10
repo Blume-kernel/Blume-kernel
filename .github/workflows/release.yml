@@ -26,13 +26,13 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4.2.2
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 1
           ref: ${{ github.sha }}
 
       - name: "📥 Download all artifacts"
-        uses: actions/download-artifact@v4.3.0
+        uses: actions/download-artifact@v5
         with:
           path: ./artifacts/
 

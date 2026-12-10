@@ -29,7 +29,7 @@ jobs:
 
     steps:
       - name: "📦 Checkout"
-        uses: actions/checkout@v4.2.2
+        uses: actions/checkout@v5
         with:
           fetch-depth: 1
 
@@ -43,7 +43,7 @@ jobs:
 
       - name: "📦 Restore Moto source cache"
         id: moto-src-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: ${{ env.KERNEL_SRC }}
           key: moto-source-${{ steps.moto-pin.outputs.hash }}
@@ -57,7 +57,7 @@ jobs:
         run: bash scripts/clone-source.sh
 
       - name: "💾 Save Moto source cache"
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v5
         with:
           path: ${{ env.KERNEL_SRC }}
           key: moto-source-${{ steps.moto-pin.outputs.hash }}
@@ -86,7 +86,7 @@ jobs:
       - name: "⚡ Restore ccache"
         if: inputs.build_type == 'stable'
         id: ccache-restore
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: ~/.ccache
           key: ccache-${{ inputs.source_type }}-${{ inputs.ksu_type }}-${{ hashFiles('sources/source-pins.json', 'scripts/setup-toolchain.sh') }}
@@ -214,7 +214,7 @@ jobs:
 
       - name: "⚡ Save ccache"
         if: inputs.build_type == 'stable' && steps.ccache-restore.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v5
         with:
           path: ~/.ccache
           key: ccache-${{ inputs.source_type }}-${{ inputs.ksu_type }}-${{ hashFiles('sources/source-pins.json', 'scripts/setup-toolchain.sh') }}
@@ -263,7 +263,7 @@ jobs:
           echo "Kernel uname: $UNAME"
 
       - name: "📤 Upload artifact"
-        uses: actions/upload-artifact@v4.6.2
+        uses: actions/upload-artifact@v5
         with:
           name: ${{ inputs.artifact_name }}
           path: |
