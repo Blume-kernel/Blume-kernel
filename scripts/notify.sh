@@ -2,6 +2,7 @@
 
 MODE="${1:?usage: notify.sh <success|failure|check|variant-failure>}"
 set -e
+DRY_RUN="${DRY_RUN:-0}"
 
 TELEGRAM_BOT_TOKEN="${TELEGRAM_BOT_TOKEN:-${TELEGRAM_TOKEN:-${BOT_TOKEN:-}}}"
 TELEGRAM_CHAT_ID="${TELEGRAM_CHAT_ID:-${CHAT_ID:-}}"
@@ -9,12 +10,11 @@ TELEGRAM_BOT_TOKEN="$(printf '%s' "$TELEGRAM_BOT_TOKEN" | tr -d '[:space:]')"
 TELEGRAM_CHAT_ID="$(printf '%s' "$TELEGRAM_CHAT_ID" | tr -d '[:space:]')"
 TELEGRAM_TOPIC_ID="$(printf '%s' "${TELEGRAM_TOPIC_ID:-}" | tr -d '[:space:]')"
 
-if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then
-  echo "[WARN] Telegram secrets not configured (BOT_TOKEN=${TELEGRAM_BOT_TOKEN:+set}${TELEGRAM_BOT_TOKEN:-empty}, CHAT_ID=${TELEGRAM_CHAT_ID:+set}${TELEGRAM_CHAT_ID:-empty}); skipping notification ($MODE)"
+if [ "${DRY_RUN:-0}" != "1" ] &&
+   { [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; }; then
+  echo "[WARN] Telegram secrets not configured; skipping notification ($MODE)"
   exit 0
 fi
-
-# Strip accidental "-100-100..." duplication or add "-100" for bare 10+ digit supergroup IDs
 TELEGRAM_CHAT_ID="${TELEGRAM_CHAT_ID/#-100-100/-100}"
 [[ "$TELEGRAM_CHAT_ID" =~ ^[0-9]{10,}$ ]] && TELEGRAM_CHAT_ID="-100${TELEGRAM_CHAT_ID}"
 echo "::add-mask::${TELEGRAM_BOT_TOKEN}"
@@ -58,6 +58,7 @@ _tg_photo() {
 _tg_doc() {
   local FILE="$1" CAPTION="$2" RESP
   [ -f "$FILE" ] || return 0
+  [ "${DRY_RUN:-0}" = "1" ] && { echo "[DRY] would send document $(basename "$FILE")"; return 0; }
   RESP=$(curl -sS -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendDocument" \
     -F "chat_id=${TELEGRAM_CHAT_ID}" \
     ${TELEGRAM_TOPIC_ID:+-F "message_thread_id=${TELEGRAM_TOPIC_ID}"} \
@@ -93,7 +94,9 @@ if [ "$MODE" = "success" ]; then
     LINK="<a href='${DOWNLOAD_BASE}/${NAME}'>${VARIANT}</a>"
     MODEL_LINKS[$MODEL]="${MODEL_LINKS[$MODEL]:+${MODEL_LINKS[$MODEL]} | }${LINK}"
   done
-  for MODEL in dm1q dm2q dm3q all; do
+  # Download links come from the ZIPs actually present in this release.
+  MODELS="${DEVICE_MODELS:-dm1q dm2q dm3q}"
+  for MODEL in $MODELS all; do
     [ -n "${MODEL_LINKS[$MODEL]:-}" ] || continue
     if [ "$MODEL" = "all" ]; then
       DOWNLOADS="${DOWNLOADS}• ${MODEL_LINKS[$MODEL]}"$'\n'
@@ -103,7 +106,7 @@ if [ "$MODE" = "success" ]; then
   done
   [ -n "$DOWNLOADS" ] || DOWNLOADS="• <a href='${RELEASE_URL}'>Release page</a>"$'\n'
 
-  # Changelog: curated build changes, versions resolved at release time
+
   SUSFS_KERNEL_VERSION=$(jq -r '.susfs_kernel_version // empty' sources/source-pins.json 2>/dev/null || true)
   SUSFS_KERNEL_VERSION="${SUSFS_KERNEL_VERSION:-$DISPLAY_SUSFS}"
 
@@ -115,12 +118,24 @@ if [ "$MODE" = "success" ]; then
   CHANGELOG="${CHANGELOG}• Integrate Baseband-Guard LSM and LRNG"$'\n'
   CHANGELOG="${CHANGELOG}• Apply WildKernels memory, scheduler, F2FS, and network performance patches"$'\n'
 
-  if [ "$BUILD_TYPE" = "testing" ]; then
-    MSG="#Blume #Kernel #SM8550 #testing"$'\n'
+  # Tags follow the branch and the variants actually built: rtwo publishes
+  # dm1q/dm2q/dm3q (KSU-Next) and dmq ships only the Vanilla dmq build.
+  if [ -n "${DEVICE_MODELS:-}" ]; then
+    MODELS="$DEVICE_MODELS"
   else
-    MSG="#Blume #Kernel #SM8550 #dm1q #dm2q #dm3q"$'\n'
+    case "${GITHUB_REF_NAME:-${BRANCH:-}}" in
+      dmq) MODELS="dmq" ;;
+      rtwo|blume-rtwo) MODELS="dm1q dm2q dm3q" ;;
+      *) MODELS="" ;;
+    esac
+    [ -n "$MODELS" ] || MODELS="dm1q dm2q dm3q"
   fi
-  MSG="${MSG}<b>Blume Kernel | ${KERNEL_BASE}</b>"$'\n'
+  MODEL_LIST=""
+  for MODEL in $MODELS; do
+    MODEL_LIST="${MODEL_LIST}${MODEL_LIST:+, }${MODEL}"
+  done
+  [ "$BUILD_TYPE" = "testing" ] && MODEL_LIST="testing"
+  MSG="#Blume #Kernel #SM8550 #${MODEL_LIST}"
   MSG="${MSG}<b>Updated:</b> <i>${DATE_STR}</i>"$'\n'
   MSG="${MSG}<b><i>▪️</i></b> Download:"$'\n'"${DOWNLOADS}"
   MSG="${MSG}<b><i>▪️</i></b> <a href='${RELEASE_URL}'>Release</a> | <a href='${RUN_URL}'>Logs</a>"$'\n\n'
@@ -214,7 +229,9 @@ elif [ "$MODE" = "variant-failure" ]; then
   MSG="${MSG}<b>${TYPE_ICON}</b> ${BUILD_TYPE:-stable} · run #${RUN_NUMBER}"$'\n'
   MSG="${MSG}<b>🕐</b> $(date -u +'%H:%M UTC')"$'\n'
   MSG="${MSG}<b>🔗</b> <a href='${RUN_URL}'>Logs</a>"
-  [ -z "$ERRORS" ] || MSG="${MSG}"$'\n\n'"<b>Errors:</b>"$'\n'"<pre>${ERRORS}</pre>"
+  if [ -n "$ERRORS" ]; then
+    MSG="${MSG}"$'\n\n'"<b>Errors:</b>"$'\n'"<pre>${ERRORS}</pre>"
+  fi
   _tg_msg "$MSG"
 else
   echo "[ERROR] Unknown mode: $MODE"

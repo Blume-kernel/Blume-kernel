@@ -223,6 +223,14 @@ jobs:
       - name: "🔍 Verify kernel"
         run: bash scripts/verify-kernel.sh
 
+      - name: "🏷️ Derive release version and device models"
+        if: always()
+        env:
+          KSU_TYPE:    ${{ inputs.ksu_type }}
+          SOURCE_TYPE: ${{ inputs.source_type }}
+          WORK_DIR:    ${{ env.WORK_DIR }}
+        run: bash scripts/derive-release-version.sh
+
       - name: "build summary"
         if: always()
         env:
