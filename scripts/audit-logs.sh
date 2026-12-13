@@ -17,11 +17,12 @@ _clean_log() {
 
 while IFS=$'\t' read -r JOB_ID JOB_NAME; do
   SAFE=$(echo "$JOB_NAME" | sed 's|.* / ||' | sed 's/[^a-zA-Z0-9._-]/_/g' | sed 's/__*/_/g; s/^_//; s/_$//')
-  gh api /repos/${GITHUB_REPOSITORY}/actions/jobs/${JOB_ID}/logs \
-    2>/dev/null \
-    | _clean_log \
-    > "./audit_logs/${SAFE}.log" \
-    || echo "[WARN] could not fetch: $JOB_NAME" > "./audit_logs/${SAFE}.log"
+  if gh api /repos/${GITHUB_REPOSITORY}/actions/jobs/${JOB_ID}/logs > "/tmp/raw_${JOB_ID}.log" 2>/dev/null && [ -s "/tmp/raw_${JOB_ID}.log" ]; then
+    _clean_log < "/tmp/raw_${JOB_ID}.log" > "./audit_logs/${SAFE}.log"
+    rm -f "/tmp/raw_${JOB_ID}.log"
+  else
+    echo "[WARN] could not fetch: $JOB_NAME" > "./audit_logs/${SAFE}.log"
+  fi
 done < /tmp/build_jobs.tsv
 
 cat > ./audit_logs/00_run_info.txt << RUNINFO

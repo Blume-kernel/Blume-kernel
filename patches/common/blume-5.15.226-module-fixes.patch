@@ -1,0 +1,52 @@
+diff --git a/arch/arm64/include/asm/mman.h b/arch/arm64/include/asm/mman.h
+--- a/arch/arm64/include/asm/mman.h
++++ b/arch/arm64/include/asm/mman.h
+@@ -36,7 +36,7 @@ static inline unsigned long arch_calc_vm_flag_bits(struct file *file,
+ 	if (system_supports_mte()) {
+ 		if ((flags & MAP_ANONYMOUS) && !(flags & MAP_HUGETLB))
+ 			return VM_MTE_ALLOWED;
+-		if (shmem_file(file))
++		if (file && shmem_file(file))
+ 			return VM_MTE_ALLOWED;
+ 	}
+ 
+diff --git a/drivers/rpmsg/qcom_glink_native.c b/drivers/rpmsg/qcom_glink_native.c
+--- a/drivers/rpmsg/qcom_glink_native.c
++++ b/drivers/rpmsg/qcom_glink_native.c
+@@ -2251,14 +2251,7 @@ static void qcom_glink_rx_close(struct qcom_glink *glink, unsigned int rcid)
+ 	/* cancel pending rx_done work */
+ 	kthread_cancel_work_sync(&channel->intent_work);
+ 
+-	if (channel->rpdev) {
+-		strscpy_pad(chinfo.name, channel->name, sizeof(chinfo.name));
+-		chinfo.src = RPMSG_ADDR_ANY;
+-		chinfo.dst = RPMSG_ADDR_ANY;
+-
+-		rpmsg_unregister_device(glink->dev, &chinfo);
+-	}
+-	channel->rpdev = NULL;
++	qcom_glink_remove_rpmsg_device(glink, channel);
+ 
+ 	qcom_glink_send_close_ack(glink, channel->rcid);
+ 
+@@ -2290,6 +2283,9 @@ static void qcom_glink_rx_close_ack(struct qcom_glink *glink, unsigned int lcid)
+ 	channel->lcid = 0;
+ 	spin_unlock_irqrestore(&glink->idr_lock, flags);
+ 
++	/* Decouple the potential rpdev from the channel */
++	qcom_glink_remove_rpmsg_device(glink, channel);
++
+ 	/* Reinit any variables that are important to endpoint creation */
+ 	reinit_completion(&channel->open_ack);
+ 	channel->channel_ready = false;
+diff --git a/mm/shmem.c b/mm/shmem.c
+--- a/mm/shmem.c
++++ b/mm/shmem.c
+@@ -255,6 +255,7 @@ bool shmem_file(struct file *file)
+ {
+ 	return file && file_inode(file)->i_fop == &shmem_file_operations;
+ }
++EXPORT_SYMBOL_GPL(shmem_file);
+ 
+ bool vma_is_shmem(struct vm_area_struct *vma)
+ {
