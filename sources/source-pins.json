@@ -4,7 +4,7 @@
   "gki_lts_base_commit": "0d108e1e8c7b51616fafc1e0c9bef100c9d97d86",
   "gki_lts_commit": "cb2c70971551f1ab832c72a3ad5c22e50aaad6c8",
   "ksun_tag": "v3.4.2",
-  "wildkernels_commit": "70c394f16d82b0f85a4f07617630d82dde6d203c",
+  "wildkernels_commit": "c25b0bc52b1dd533db5152c194eba4b6ce262ce0",
   "susfs_tag": "v1.5.2+_R28",
   "susfs_kernel_version": "v2.4.0"
 }
