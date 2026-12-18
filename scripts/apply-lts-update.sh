@@ -1,16 +1,7 @@
 #!/usr/bin/env bash
-# Apply the android13-5.15-lts delta (Google ACK) on top of the Moto kernel source.
-#
-# Pins (sources/source-pins.json):
-#   lts_target_sublevel  e.g. "v5.15.227"   (falls back to moto_sublevel for compat)
-#   gki_lts_base_commit  optional; auto-resolved from the CURRENT Makefile sublevel
-#   gki_lts_commit       optional; auto-resolved to "Merge 5.15.<target> into android13-5.15-lts"
-#
-# Env knobs:
-#   LTS_BRANCH         (default android13-5.15-lts)
-#   LTS_FUZZ           (default 1)   patch fuzz factor; 3 is unsafe
-#   LTS_STRICT         (default 1)   fail the job if any file diff conflicts
-#   LTS_ALLOW_PARTIAL  (default 0)   bump SUBLEVEL even with conflicts (not recommended)
+# Apply the android13-5.15-lts delta (Google ACK) on top of the Moto kernel source,
+# including vendor-ported conflict resolutions in patches/lts/*.patch and
+# vendor-superseded exclusions in sources/lts-superseded.txt.
 set -euo pipefail
 
 : "${KERNEL_SRC:?}"
@@ -22,6 +13,8 @@ LTS_ALLOW_PARTIAL="${LTS_ALLOW_PARTIAL:-0}"
 GITILES="https://android.googlesource.com/kernel/common"
 CONFLICT_DIR="${WORK_DIR}/lts-conflicts"
 SUMMARY="${GITHUB_STEP_SUMMARY:-/dev/null}"
+SUPERSEDED_FILE="${WORK_DIR}/sources/lts-superseded.txt"
+LTS_PATCH_DIR="${WORK_DIR}/patches/lts"
 
 PINS_FILE="${WORK_DIR}/sources/source-pins.json"
 [ -f "$PINS_FILE" ] || { echo "[SKIP] No source-pins.json found"; exit 0; }
@@ -43,7 +36,6 @@ if [ -z "$TARGET_SUB" ] || [ "$CUR_VER" = "$TARGET_SUB" ]; then
   exit 0
 fi
 
-# Find "Merge 5.15.N into <branch>" on the Gitiles log (paginates up to 5 pages).
 resolve_merge() {
   python3 - "$GITILES" "$LTS_BRANCH" "$1" <<'PY'
 import json, sys, urllib.request
@@ -66,19 +58,32 @@ AUTO_BASE=$(resolve_merge "$CUR_VER" || true)
 AUTO_TARGET=$(resolve_merge "$TARGET_SUB" || true)
 
 if [ -n "$AUTO_BASE" ] && [ -n "$BASE_LTS" ] && [ "$AUTO_BASE" != "$BASE_LTS" ]; then
-  echo "::warning::gki_lts_base_commit (${BASE_LTS:0:12}) is not the ${CUR_VER} merge (${AUTO_BASE:0:12}); using the auto-resolved base"
+  echo "::warning::gki_lts_base_commit (${BASE_LTS:0:12}) is not the ${CUR_VER} merge (${AUTO_BASE:0:12}); using auto-resolved base"
 fi
 [ -n "$AUTO_BASE" ] && BASE_LTS="$AUTO_BASE"
 if [ -n "$AUTO_TARGET" ] && [ -n "$TARGET_LTS" ] && [ "$AUTO_TARGET" != "$TARGET_LTS" ]; then
-  echo "::warning::gki_lts_commit (${TARGET_LTS:0:12}) is not the ${TARGET_SUB} merge (${AUTO_TARGET:0:12}); pinned commit kept (contains extra post-merge commits)"
+  echo "::warning::gki_lts_commit (${TARGET_LTS:0:12}) is not the ${TARGET_SUB} merge (${AUTO_TARGET:0:12}); keeping pinned commit"
 fi
 [ -n "$TARGET_LTS" ] || TARGET_LTS="$AUTO_TARGET"
 
 [ -n "$BASE_LTS" ]   || { echo "[ERROR] Could not resolve LTS base for ${CUR_VER}"; exit 1; }
 [ -n "$TARGET_LTS" ] || { echo "[ERROR] Could not resolve LTS target for ${TARGET_SUB}"; exit 1; }
 
+# Pre-apply manually ported vendor resolutions (patches/lts/*.patch) so their
+# files are tracked and skipped cleanly during the raw ACK diff pass.
+PORTED_FILES_LIST="$(mktemp)"
 PATCH_RAW="$(mktemp)"
-trap 'rm -f "$PATCH_RAW"' EXIT
+trap 'rm -f "$PATCH_RAW" "$PORTED_FILES_LIST"' EXIT
+
+if [ -d "$LTS_PATCH_DIR" ]; then
+  for p in "$LTS_PATCH_DIR"/*.patch; do
+    [ -f "$p" ] || continue
+    echo "[LTS] Applying vendor-ported resolution: $(basename "$p")"
+    patch -p1 --forward --batch --fuzz="$LTS_FUZZ" < "$p"
+    awk '/^\+\+\+ b\// {sub(/^\+\+\+ b\//, ""); print}' "$p" >> "$PORTED_FILES_LIST"
+  done
+fi
+
 echo "[LTS] Fetching ${LTS_BRANCH} diff ${BASE_LTS:0:12}..${TARGET_LTS:0:12}"
 curl -sfL --retry 3 --retry-delay 5 "${GITILES}/+diff/${BASE_LTS}..${TARGET_LTS}?format=TEXT" | base64 -d > "$PATCH_RAW"
 [ -s "$PATCH_RAW" ] || { echo "[ERROR] Empty LTS diff downloaded"; exit 1; }
@@ -86,12 +91,24 @@ curl -sfL --retry 3 --retry-delay 5 "${GITILES}/+diff/${BASE_LTS}..${TARGET_LTS}
 rm -rf "$CONFLICT_DIR"; mkdir -p "$CONFLICT_DIR"
 
 set +e
-python3 - "$PATCH_RAW" "$LTS_FUZZ" "$CONFLICT_DIR" <<'PY'
+python3 - "$PATCH_RAW" "$LTS_FUZZ" "$CONFLICT_DIR" "$SUPERSEDED_FILE" "$PORTED_FILES_LIST" <<'PY'
 import os, re, subprocess, sys
-patch_path, fuzz, cdir = sys.argv[1], sys.argv[2], sys.argv[3]
+patch_path, fuzz, cdir, sup_path, ported_path = sys.argv[1:6]
+
+def load_set(path):
+    if not os.path.exists(path):
+        return set()
+    return {
+        l.strip() for l in open(path, encoding="utf-8")
+        if l.strip() and not l.lstrip().startswith("#")
+    }
+
+superseded = load_set(sup_path)
+ported = load_set(ported_path)
+
 data = open(patch_path, "rb").read()
 chunks = re.split(rb"(?=^diff --git )", data, flags=re.M)
-st = {"applied": 0, "already": 0, "skipped": 0, "missing": 0, "conflict": 0}
+st = {"applied": 0, "ported": 0, "superseded": 0, "already": 0, "skipped": 0, "missing": 0, "conflict": 0}
 conflicts, missing = [], []
 
 def run(args, chunk):
@@ -106,8 +123,12 @@ for chunk in chunks:
     old_f = mo.group(1).decode(errors="replace") if mo and mo.group(1) else None
     new_f = mn.group(1).decode(errors="replace") if mn and mn.group(1) else None
     f = new_f or old_f or ""
-    if f.startswith(("Documentation/", "tools/testing/selftests/")) or f == ".gitignore":
+    if f == "Makefile" or f.startswith(("Documentation/", "tools/testing/selftests/")) or f == ".gitignore":
         st["skipped"] += 1; continue
+    if f in ported:
+        st["ported"] += 1; continue
+    if f in superseded:
+        st["superseded"] += 1; continue
     if old_f and not os.path.exists(old_f):
         st["missing"] += 1; missing.append(f); continue
     if run(["--dry-run", "--forward"], chunk):
@@ -119,8 +140,10 @@ for chunk in chunks:
     open(os.path.join(cdir, f.replace("/", "__") + ".patch"), "wb").write(chunk)
     print(f"[LTS-CONFLICT] {f}")
 
-open(os.path.join(cdir, "conflicts.txt"), "w").write("\n".join(conflicts) + "\n")
-open(os.path.join(cdir, "missing.txt"), "w").write("\n".join(missing) + "\n")
+if conflicts:
+    open(os.path.join(cdir, "conflicts.txt"), "w").write("\n".join(conflicts) + "\n")
+if missing:
+    open(os.path.join(cdir, "missing.txt"), "w").write("\n".join(missing) + "\n")
 print("[LTS] " + ", ".join(f"{k}={v}" for k, v in st.items()))
 sys.exit(3 if st["conflict"] else 0)
 PY
@@ -129,8 +152,8 @@ set -e
 [ "$RC" -eq 0 ] || [ "$RC" -eq 3 ] || { echo "[ERROR] patch engine crashed (rc=$RC)"; exit 1; }
 
 find . \( -name "*.orig" -o -name "*.rej" \) -delete
-N_CONF=$(grep -c . "$CONFLICT_DIR/conflicts.txt" || true)
-N_MISS=$(grep -c . "$CONFLICT_DIR/missing.txt" || true)
+N_CONF=0; [ -f "$CONFLICT_DIR/conflicts.txt" ] && N_CONF=$(grep -c . "$CONFLICT_DIR/conflicts.txt" || true)
+N_MISS=0; [ -f "$CONFLICT_DIR/missing.txt" ]   && N_MISS=$(grep -c . "$CONFLICT_DIR/missing.txt" || true)
 
 {
   echo "## LTS ${CUR_VER} → ${TARGET_SUB}"
@@ -144,6 +167,8 @@ N_MISS=$(grep -c . "$CONFLICT_DIR/missing.txt" || true)
 if [ "$N_CONF" -eq 0 ] || [ "$LTS_ALLOW_PARTIAL" = "1" ]; then
   SUB="${TARGET_SUB##*.}"
   sed -i -E "0,/^SUBLEVEL\s*=.*/s//SUBLEVEL = ${SUB}/" Makefile
+  # Remove empty conflict dir so upload-artifact ignores it when clean
+  [ "$N_CONF" -eq 0 ] && rm -rf "$CONFLICT_DIR"
 else
   echo "::warning::SUBLEVEL left at ${CUR_VER}: ${N_CONF} conflicts unresolved"
 fi

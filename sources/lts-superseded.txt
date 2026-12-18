@@ -1,0 +1,14 @@
+# Arquivos onde a árvore vendor QCOM SM8550 (CLO) já possui uma refatoração
+# upstream mais recente ou tratamento equivalente ao backport do LTS 5.15:
+#
+# - camss-vfe*: QCOM SM8550 já usa ops->hw_version(), vfe_disable() unificado
+#   com ops->vfe_wm_stop() e struct vfe_hw_ops mais recente que o 5.15.
+# - slimbus/messaging.c: slim_alloc_txn_tid() roda ANTES de pm_runtime_get_sync()
+#   na árvore QCOM; pular para slim_xfer_err daria pm_runtime_put_autosuspend()
+#   desbalanceado sem ter feito get!
+drivers/media/platform/qcom/camss/camss-vfe-4-1.c
+drivers/media/platform/qcom/camss/camss-vfe-4-7.c
+drivers/media/platform/qcom/camss/camss-vfe-4-8.c
+drivers/media/platform/qcom/camss/camss-vfe.c
+drivers/media/platform/qcom/camss/camss-vfe.h
+drivers/slimbus/messaging.c
