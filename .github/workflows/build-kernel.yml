@@ -65,6 +65,15 @@ jobs:
       - name: "⬆️ Apply Android 13 5.15 LTS upstream update"
         run: bash scripts/apply-lts-update.sh
 
+      - name: "📤 Upload LTS conflicts"
+        if: always()
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: lts-conflicts-${{ inputs.artifact_name }}
+          path: ${{ github.workspace }}/lts-conflicts/
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: "🔧 Fix source warnings"
         run: bash scripts/fix-source-warnings.sh "${{ env.KERNEL_SRC }}"
 

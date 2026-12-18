@@ -51,6 +51,23 @@ fi
 MOTO_SUB=$(echo "$MOTO_RAW" | awk -F' *= *' '/^VERSION / {v=$2} /^PATCHLEVEL / {p=$2} /^SUBLEVEL / {s=$2} END {if (v && p && s) print "v"v"."p"."s; else print "unknown"}')
 [ -n "$MOTO_SUB" ] && [ "$MOTO_SUB" != "unknown" ] || MOTO_SUB="$PIN_MOTO"
 
+# [lts-merge-pin] Pin the exact "Merge 5.15.N into android13-5.15-lts" commit,
+# never the moving branch tip (which can contain post-merge cherry-picks).
+LTS_MERGE=$(python3 - <<'PYEOF' 2>/dev/null || true
+import json, re, urllib.request
+url = "https://android.googlesource.com/kernel/common/+log/refs/heads/android13-5.15-lts?format=JSON&n=500"
+raw = urllib.request.urlopen(url, timeout=60).read().decode()
+for c in json.loads(raw.split("\n", 1)[1])["log"]:
+    m = re.match(r"Merge (5\.15\.\d+) into android13-5\.15-lts", c["message"])
+    if m:
+        print(c["commit"], m.group(1)); break
+PYEOF
+)
+if [ -n "$LTS_MERGE" ]; then
+  GKI_LTS_COMMIT="${LTS_MERGE%% *}"
+  MOTO_SUB="v${LTS_MERGE##* }"
+fi
+
 SUSFS_KERNEL_VER=$(_curl "https://gitlab.com/simonpunk/susfs4ksu/-/raw/gki-android13-5.15/kernel_patches/include/linux/susfs.h" | awk -F'"' '/^#define SUSFS_VERSION / {print $2; exit}')
 SUSFS_KERNEL_VER="${SUSFS_KERNEL_VER:-${PIN_SUSFS_KVER:-v2.4.0}}"
 

@@ -40,6 +40,7 @@ jobs:
             --arg susfs      "$CHECK_SUSFS_TAG" \
             --arg susfs_kver "$CHECK_SUSFS_KERNEL_VER" \
             --arg wild       "$CHECK_WILDKERNELS_COMMIT" \
+            --arg lts_target "$CHECK_MOTO_SUB" \
             '{
               moto_sublevel:        $moto,
               moto_commit:          $moto_sha,
@@ -47,6 +48,7 @@ jobs:
               gki_lts_commit:       $lts_sha,
               ksun_tag:             $ksun,
               wildkernels_commit:   $wild,
+              lts_target_sublevel:  $lts_target,
               susfs_tag:            $susfs,
               susfs_kernel_version: $susfs_kver
             }' > sources/source-pins.json
