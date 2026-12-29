@@ -62,7 +62,7 @@ jobs:
           path: ${{ env.KERNEL_SRC }}
           key: moto-source-${{ steps.moto-pin.outputs.hash }}
 
-      - name: "⬆️ Apply Android 13 5.15 LTS upstream update"
+      - name: "⬆️ Apply Android 17 6.18 LTS upstream update"
         run: bash scripts/apply-lts-update.sh
 
       - name: "🔧 Fix source warnings"
@@ -104,57 +104,7 @@ jobs:
           DEFCONFIG:   ${{ inputs.defconfig }}
         run: bash scripts/apply-patches.sh
 
-      - name: "🎲 Setup LRNG"
-        working-directory: ${{ env.KERNEL_SRC }}
-        run: |
-          rm -rf drivers/char/lrng
-          git clone -q --depth=1 https://github.com/smuellerDD/lrng.git drivers/char/lrng
-          rm -rf drivers/char/lrng/.git
-
-      - name: "🛡️ Setup BBG"
-        if: inputs.ksu_type == 'ksun'
-        working-directory: ${{ env.KERNEL_SRC }}
-        run: |
-          rm -rf Baseband-guard security/baseband-guard
-          git clone -q --depth=1 https://github.com/vc-teahouse/Baseband-guard.git
-          BBG_SHA=$(git -C Baseband-guard rev-parse --short=8 HEAD 2>/dev/null || echo "48d9fdea")
-          rm -rf Baseband-guard/.git
-          python3 - "$BBG_SHA" <<'PY'
-          import re, sys
-          sha = sys.argv[1]
-          p = "Baseband-guard/Makefile"
-          txt = open(p).read()
-          txt = re.sub(
-              r"else\n\s*\$\(info -- Baseband-guard: flask\.h not found, starting generation\)\n.*?endif",
-              "else\n"
-              "  $(info -- Baseband-guard: flask.h not found, starting generation)\n"
-              "  $(shell mkdir -p $(objtree)/security/selinux)\n"
-              "  $(shell $(HOSTCC) -I$(srctree)/scripts/selinux/genheaders -Wall -Wmissing-prototypes -Wstrict-prototypes -O2 -fomit-frame-pointer -std=gnu89 $(HOSTLDFLAGS) -I$(srctree)/include/uapi -I$(srctree)/include -I$(srctree)/security/selinux/include -o $(objtree)/genheaders $(srctree)/scripts/selinux/genheaders/genheaders.c)\n"
-              "  $(shell cd $(objtree)/security/selinux && $(objtree)/genheaders flask.h av_permissions.h)\n"
-              "endif",
-              txt,
-              count=1,
-              flags=re.S,
-          )
-          txt = re.sub(
-              r"GIT_BIN :=.*?endif\n",
-              f"REPO_LINK := https://github.com/vc-teahouse/Baseband-guard\nCOMMIT_SHA := {sha}\n",
-              txt,
-              count=1,
-              flags=re.S,
-          )
-          open(p, "w").write(txt)
-          PY
-          ln -sf ../Baseband-guard security/baseband-guard
-          grep -q "baseband-guard" security/Makefile || \
-            echo 'obj-$(CONFIG_BBG) += baseband-guard/' >> security/Makefile
-          sed -i '/^config LSM$/,/^help$/{ /^[[:space:]]*default/ { /baseband_guard/! s/selinux/selinux,baseband_guard/ } }' \
-            security/Kconfig
-          grep -q "baseband-guard/Kconfig" security/Kconfig || \
-            sed -i '/source "security\/Kconfig\.hardening"/a source "security/baseband-guard/Kconfig"' \
-            security/Kconfig
-
-      - name: "🔑 Setup KSU + SUSFS"
+      - name: "🔑 Setup KSU"
         if: inputs.ksu_type != 'none'
         uses: ./.github/actions/setup-ksu
         with:
@@ -181,22 +131,11 @@ jobs:
         run: |
           SHORT_SHA="${{ github.sha }}"
           SHORT_SHA="${SHORT_SHA:0:8}"
-          python3 - "$SHORT_SHA" <<'PY'
-          import re, sys
-          sha = sys.argv[1]
-          p = "./scripts/setlocalversion"
-          txt = open(p).read()
-          txt = re.sub(
-              r"scm_version\(\)\n\{.*?\n\}",
-              'scm_version()\n{\n\tif test "$1" = "--short"; then\n\t\techo ""\n\t\treturn\n\tfi\n\tprintf "%s" "-' + sha + '"\n}',
-              txt,
-              count=1,
-              flags=re.S,
-          )
-          txt = txt.replace('if test -n "${BUILD_NUMBER}"; then', "if false; then")
-          txt = re.sub(r'echo "\$res"\s*$', f'echo "-Blume-Kernel-{sha}"\n', txt)
-          open(p, "w").write(txt)
-          PY
+          cat > ./scripts/setlocalversion <<EOF
+          #!/bin/sh
+          echo "-Blume-Kernel-${SHORT_SHA}"
+          EOF
+          chmod +x ./scripts/setlocalversion
           rm -f .scmversion
           KERNEL_TIMESTAMP=$(git log -1 --format=%ct)
           echo "KBUILD_BUILD_TIMESTAMP=$(date -u -d @${KERNEL_TIMESTAMP} +'%a %b %d %T UTC %Y')" >> $GITHUB_ENV

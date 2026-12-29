@@ -4,10 +4,10 @@
 
 | Variant | Source | Root | Extras |
 |---------|--------|------|--------|
-| Blume-KSU-Next | ctOS SM8550 (5.15.226+ LTS) | KernelSU-Next v3.4.2 + SUSFS v2.4.0 | BBG |
-| Blume-Vanilla | ctOS SM8550 (5.15.226+ LTS) | Vanilla | — |
+| Blume-KSU-Next | ctOS-rtwo SM8550 (6.18.67+ LTS) | KernelSU-Next (kprobes; SUSFS auto-enabled when 6.18 branch lands) | — |
+| Blume-Vanilla | ctOS-rtwo SM8550 (6.18.67+ LTS) | Vanilla | — |
 
-All variants include: **WildKernels optimization patches** · **BBRv3 TCP** · **BORE scheduler** · **NTSync** · **LRNG** · **LZ4 ZRAM** · **Thin LTO** · **Droidspaces support**
+All variants include: **WildKernels 6.18 patches** · **TCP BBR** · **WALT scheduler** · **NTSync** · **MGLRU** · **LZ4 ZRAM** · **Thin LTO** · **Droidspaces support**
 
 ---
 
@@ -28,7 +28,7 @@ kABI fix applied for GKI < 6.12 to prevent vendor module crashes on boot.
 | | Blume-kernel |
 |--|---------------------|
 | Source | `ctOS-rtwo/android_kernel_motorola_sm8550` |
-| Base commit | `13a9dd56c42b` (`android13-5.15-lts` 5.15.225 merge) |
+| Base commit | `9daa0e4bb7f9` (`ctOS-rtwo/android_kernel_motorola_sm8550` branch `6.18`) |
 | Config base | `gki_defconfig` |
 | Platform fragment | `vendor/kalama_GKI.config` (if present) |
 | Device fragments | `moto-kalama.config` · `moto-kalama-gki.config` · `moto-kalama-rtwo.config` |

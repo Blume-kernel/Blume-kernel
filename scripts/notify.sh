@@ -72,7 +72,7 @@ if [ "$MODE" = "success" ]; then
   MSG="${MSG}<b>⏱️</b> $((DURATION/60))m $((DURATION%60))s"$'\n'
   MSG="${MSG}<b>🔨</b> <a href='https://github.com/${GITHUB_REPOSITORY}/commit/${SHA}'>${SHORT_SHA}</a>"$'\n\n'
   MSG="${MSG}<b>📦 Variants</b>"$'\n'
-  MSG="${MSG}• KSU-Next + SUSFS"$'\n'
+  MSG="${MSG}• KSU-Next"$'\n'
   MSG="${MSG}• Vanilla"$'\n'
   MSG="${MSG}<b>📦 SUSFS</b> <code>${DISPLAY_SUSFS}</code>"$'\n\n'
   MSG="${MSG}<b>📋</b> ${DATE_STR} · ${BUILD_TYPE}"$'\n'
@@ -107,7 +107,7 @@ elif [ "$MODE" = "check" ]; then
   [ "${HAS_UPDATE:-false}" = "true" ] && STATUS_LINE="<b>🆕 Updates available</b>" || STATUS_LINE="<b>✅ All sources up to date</b>"
   MSG="<b>🔍 Source update check</b>"$'\n\n'
   MSG="${MSG}${STATUS_LINE}"$'\n\n'
-  MSG="${MSG}<b>Moto 5.15:</b> <code>${CHECK_MOTO_SUB:-?}</code>"$'\n'
+  MSG="${MSG}<b>ctOS 6.18:</b> <code>${CHECK_MOTO_SUB:-?}</code>"$'\n'
   MSG="${MSG}<b>KSU-Next:</b> <code>${CHECK_KSUN_TAG:-?}</code>"$'\n'
   MSG="${MSG}<b>WildKernels:</b> <code>${CHECK_WILDKERNELS_COMMIT:0:9}</code>"$'\n'
   MSG="${MSG}<b>SUSFS:</b> <code>${DISPLAY_SUSFS_TAG}</code>"$'\n'

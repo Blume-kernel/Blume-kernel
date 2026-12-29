@@ -39,7 +39,7 @@ SUMMARY="${SUMMARY}## Features"$'\n\n'
 SUMMARY="${SUMMARY}- SUSFS v2.4.0"$'\n'
 SUMMARY="${SUMMARY}- BBRv3 (default), BBR and Westwood TCP"$'\n'
 SUMMARY="${SUMMARY}- BBG on the KSU-Next variant"$'\n'
-SUMMARY="${SUMMARY}- NTSync & LRNG"$'\n'
+SUMMARY="${SUMMARY}- NTSync (native 6.18)"$'\n'
 SUMMARY="${SUMMARY}- Neutron Clang + Thin LTO"$'\n'
 SUMMARY="${SUMMARY}- Droidspaces"$'\n\n'
 

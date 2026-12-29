@@ -1,6 +1,6 @@
 # Blume-kernel
 
-Automated kernel builder for **Motorola Edge 40 Pro (rtwo)** — SM8550 / Snapdragon 8 Gen 2, Linux 5.15 (LineageOS).
+Automated kernel builder for **Motorola Edge 40 Pro (rtwo)** — SM8550 / Snapdragon 8 Gen 2, ACK Linux 6.18 ([ctOS-rtwo](https://github.com/ctOS-rtwo/android_kernel_motorola_sm8550)).
 
 > [!WARNING]
 > Personal project. Flash at your own risk.

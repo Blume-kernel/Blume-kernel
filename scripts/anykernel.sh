@@ -36,7 +36,7 @@ print_banner() {
   ui_print '[INFO] ========================================='
   ui_print '[INFO]  Device   : Motorola Edge 40 Pro (rtwo)'
   ui_print '[INFO]  Platform : Snapdragon 8 Gen 2 (SM8550)'
-  ui_print '[INFO]  Security : Baseband-guard LSM'
+  ui_print '[INFO]  Kernel   : Linux 6.18 (ACK)'
   ui_print '[INFO] ========================================='
 }
 
@@ -65,7 +65,7 @@ if [ "$TOTAL" -gt 1 ]; then
     ui_print " "
     I=0
     [ "$HAS_VANILLA" = "1" ] && { I=$((I+1)); [ "$OPTION" = "$I" ] && ui_print "  > VANILLA" || ui_print "    VANILLA"; }
-    [ "$HAS_KSU" = "1" ] && { I=$((I+1)); [ "$OPTION" = "$I" ] && ui_print "  > KSU-NEXT + SUSFS" || ui_print "    KSU-NEXT + SUSFS"; }
+    [ "$HAS_KSU" = "1" ] && { I=$((I+1)); [ "$OPTION" = "$I" ] && ui_print "  > KSU-NEXT" || ui_print "    KSU-NEXT"; }
   }
 
   print_menu
@@ -87,13 +87,13 @@ if [ "$TOTAL" -gt 1 ]; then
 
   I=0
   [ "$HAS_VANILLA" = "1" ] && { I=$((I+1)); [ "$OPTION" = "$I" ] && { SELECTED_IMAGE="Image.blume.vanilla"; ui_print "  INSTALLING VANILLA"; }; }
-  [ "$HAS_KSU" = "1" ] && { I=$((I+1)); [ "$OPTION" = "$I" ] && { SELECTED_IMAGE="Image.blume.ksu"; ui_print "  INSTALLING KSU-NEXT + SUSFS"; }; }
+  [ "$HAS_KSU" = "1" ] && { I=$((I+1)); [ "$OPTION" = "$I" ] && { SELECTED_IMAGE="Image.blume.ksu"; ui_print "  INSTALLING KSU-NEXT"; }; }
 elif [ "$HAS_VANILLA" = "1" ]; then
   SELECTED_IMAGE="Image.blume.vanilla"
   ui_print "  INSTALLING VANILLA"
 elif [ "$HAS_KSU" = "1" ]; then
   SELECTED_IMAGE="Image.blume.ksu"
-  ui_print "  INSTALLING KSU-NEXT + SUSFS"
+  ui_print "  INSTALLING KSU-NEXT"
 elif [ "$HAS_SINGLE" = "1" ]; then
   SELECTED_IMAGE="Image"
   ui_print "  INSTALLING CURRENT VARIANT"

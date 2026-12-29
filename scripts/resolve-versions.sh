@@ -5,7 +5,7 @@ set -e
 
 VERSION_FILE=$(find ./artifacts -name "kernel_version.txt" | head -1)
 KERNEL_VERSION=$([ -f "$VERSION_FILE" ] && tr -d '[:space:]' < "$VERSION_FILE" || true)
-KERNEL_VERSION="${KERNEL_VERSION:-5.15.x}"
+KERNEL_VERSION="${KERNEL_VERSION:-6.18.x}"
 
 UNAME_FILE=$(find ./artifacts -name "kernel_uname.txt" | head -1)
 KERNEL_UNAME=$([ -f "$UNAME_FILE" ] && tr -d '[:space:]' < "$UNAME_FILE" || true)
@@ -33,14 +33,14 @@ KSUN_MANAGER_ARTIFACT_ID=$([ -n "$_kr" ] && \
 DATE_TAG=$(date +'%Y%m%d')
 
 if [ "$BUILD_TYPE" = "testing" ]; then
-  RELEASE_TAG="${SUSFS_VERSION}-testing"
+  RELEASE_TAG="v${KERNEL_VERSION%%-*}-testing"
   IS_PRERELEASE="true"
 else
-  RELEASE_TAG="$SUSFS_VERSION"
+  RELEASE_TAG="v${KERNEL_VERSION%%-*}"
   IS_PRERELEASE="false"
 fi
 
-RELEASE_NAME="Blume-kernel-rtwo"
+RELEASE_NAME="Blume-kernel-rtwo-6.18"
 ENCODED_TAG=$(echo "$RELEASE_TAG" | sed 's/+/%2B/g')
 RELEASE_URL="https://github.com/${GITHUB_REPOSITORY}/releases/tag/${ENCODED_TAG}"
 

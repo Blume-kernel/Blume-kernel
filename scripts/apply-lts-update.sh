@@ -8,7 +8,7 @@ PINS_FILE="${WORK_DIR}/sources/source-pins.json"
 [ -f "$PINS_FILE" ] || { echo "[SKIP] No source-pins.json found"; exit 0; }
 
 TARGET_SUB=$(jq -r '.moto_sublevel // ""' "$PINS_FILE")
-BASE_LTS=$(jq -r '.gki_lts_base_commit // "0d108e1e8c7b51616fafc1e0c9bef100c9d97d86"' "$PINS_FILE")
+BASE_LTS=$(jq -r '.gki_lts_base_commit // "9a2b741e393318774a1b39b2dbc293e0415e9219"' "$PINS_FILE")
 TARGET_LTS=$(jq -r '.gki_lts_commit // ""' "$PINS_FILE")
 
 cd "$KERNEL_SRC"
@@ -26,7 +26,7 @@ PATCH_RAW="/tmp/gki_lts_diff.patch"
 rm -f "$PATCH_B64" "$PATCH_RAW"
 
 DIFF_URL="https://android.googlesource.com/kernel/common/+diff/${BASE_LTS}..${TARGET_LTS}?format=TEXT"
-echo "[LTS] Fetching Google android13-5.15-lts diff (${BASE_LTS:0:12}..${TARGET_LTS:0:12}) ..."
+echo "[LTS] Fetching Google android17-6.18-lts diff (${BASE_LTS:0:12}..${TARGET_LTS:0:12}) ..."
 curl -sfL --retry 3 --retry-delay 5 -o "$PATCH_B64" "$DIFF_URL"
 base64 -d "$PATCH_B64" > "$PATCH_RAW"
 rm -f "$PATCH_B64"
@@ -81,7 +81,7 @@ for chunk in chunks:
         failed += 1
         print(f"[LTS-SKIP] conflict in {target_f}")
 
-# Ensure Makefile SUBLEVEL matches target_sub (e.g. v5.15.226 -> 226) even if Makefile had minor context drift
+# Ensure Makefile SUBLEVEL matches target_sub (e.g. v6.18.68 -> 68) even if Makefile had minor context drift
 m_sub = re.match(r"^v?\d+\.\d+\.(\d+)$", target_sub.strip())
 if m_sub:
     sub = m_sub.group(1)
@@ -100,7 +100,7 @@ find . \( -name "*.orig" -o -name "*.rej" \) -delete
 git add -A
 if ! git diff --cached --quiet; then
   git -c user.name="Blume CI" -c user.email="ci@blume-kernel.local" -c commit.gpgsign=false \
-    commit -q -m "Merge android13-5.15-lts ${TARGET_SUB} (${TARGET_LTS:0:12})"
+    commit -q -m "Merge android17-6.18-lts ${TARGET_SUB} (${TARGET_LTS:0:12})"
 fi
 
 NEW_VER=$(awk -F' *= *' '/^VERSION / {v=$2} /^PATCHLEVEL / {p=$2} /^SUBLEVEL / {s=$2} END {if (v && p && s) print "v"v"."p"."s}' Makefile)

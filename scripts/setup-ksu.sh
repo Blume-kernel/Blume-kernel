@@ -26,75 +26,6 @@ _inject_susfs_init() {
   grep -q "susfs_init()" "$KSU_C" || sed -i '/ksu_core_init();/a \\tsusfs_init();' "$KSU_C" || sed -i '/int __init ksu_init(/,/^}/{ /return 0;/i \\tsusfs_init(); }' "$KSU_C" || true
 }
 
-_adapt_susfs_patch_for_lts() {
-  local PATCH_FILE="$1"
-  [ -f fs/stat.c ] || return 0
-  grep -q "goto out_path;" fs/stat.c || return 0
-  [ -f "$PATCH_FILE" ] || return 0
-  python3 - "$PATCH_FILE" <<'PY'
-import re, sys
-
-path = sys.argv[1]
-txt = open(path, encoding="utf-8", errors="surrogateescape").read()
-marker = "diff --git a/fs/stat.c b/fs/stat.c"
-start = txt.find(marker)
-if start < 0:
-    sys.exit(0)
-nxt = txt.find("\ndiff --git ", start + 1)
-if nxt < 0:
-    nxt = len(txt)
-sec = txt[start:nxt]
-orig = sec
-sec = sec.replace(
-    " \terror = vfs_getattr(&path, stat, request_mask, flags);\n+\n",
-    " \terror = vfs_getattr(&path, stat, request_mask, flags);\n"
-    " \tif (error)\n"
-    " \t\tgoto out_path;\n+\n",
-    1,
-)
-if sec == orig:
-    sys.exit(0)
-
-lines = sec.split("\n")
-out = []
-i = 0
-while i < len(lines):
-    line = lines[i]
-    m = re.match(r"^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@(.*)$", line)
-    if not m:
-        out.append(line)
-        i += 1
-        continue
-    old_start, new_start, ctx = m.group(1), m.group(2), m.group(3)
-    j = i + 1
-    old_n = new_n = 0
-    while j < len(lines):
-        l = lines[j]
-        if l.startswith(("@@ ", "diff --git ")):
-            break
-        if l.startswith("\\"):
-            pass
-        elif l.startswith("-"):
-            old_n += 1
-        elif l.startswith("+"):
-            new_n += 1
-        elif l.startswith(" "):
-            old_n += 1
-            new_n += 1
-        elif l.strip():
-            break
-        j += 1
-    out.append(f"@@ -{old_start},{old_n} +{new_start},{new_n} @@{ctx}")
-    out.extend(lines[i + 1:j])
-    i = j
-
-open(path, "w", encoding="utf-8", errors="surrogateescape").write(
-    txt[:start] + "\n".join(out) + txt[nxt:]
-)
-print("[+] Adapted SUSFS fs/stat.c hunk for the LTS out_path backport")
-PY
-}
-
 _pin_ksun_kbuild() {
   local KBUILD_FILE="$1" VER="$2" TAG="$3"
   [ -f "$KBUILD_FILE" ] || return 0
@@ -126,9 +57,11 @@ if n:
 PY
 }
 
+SUSFS_ENABLED="false"
+
 if [ "$KSU_TYPE" = "ksun" ]; then
   rm -rf ./KernelSU ./drivers/kernelsu ./KernelSU-Next
-  curl -LSs "https://raw.githubusercontent.com/pershoot/KernelSU-Next/dev-susfs/kernel/setup.sh" | bash -s dev-susfs
+  curl -LSs "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/dev/kernel/setup.sh" | bash -s dev
   [ -d "KernelSU-Next" ] || { echo "[ERROR] KernelSU-Next not found"; exit 1; }
 
   PIN_KSUN_TAG=$(jq -r '.ksun_tag // "v3.4.2"' "$WORK_DIR/sources/source-pins.json" 2>/dev/null || echo "v3.4.2")
@@ -150,25 +83,33 @@ if [ "$KSU_TYPE" = "ksun" ]; then
 
   _pin_ksun_kbuild "KernelSU-Next/kernel/Kbuild" "$_ksun_ver" "$KSUN_TAG"
 
-  git clone --depth=1 https://gitlab.com/simonpunk/susfs4ksu.git -b gki-android13-5.15
-  SUSFS_COMMIT=$(git -C susfs4ksu rev-parse --short HEAD 2>/dev/null || echo "unknown")
-  echo "SUSFS_COMMIT=$SUSFS_COMMIT" >> "${GITHUB_ENV:-/dev/null}"
-
-  SUSFS_PATCH="susfs4ksu/kernel_patches/50_add_susfs_in_gki-android13-5.15.patch"
-  [ -f "$SUSFS_PATCH" ] || { echo "[ERROR] SUSFS patch not found: $SUSFS_PATCH"; exit 1; }
-  _adapt_susfs_patch_for_lts "$SUSFS_PATCH"
-  patch -p1 --forward --fuzz=3 < "$SUSFS_PATCH"
-  find . \( -name "*.orig" -o -name "*.rej" \) -delete
-  mkdir -p fs include/linux
-  cp -f susfs4ksu/kernel_patches/fs/* fs/
-  cp -f susfs4ksu/kernel_patches/include/linux/* include/linux/
-  if [ -f "KernelSU-Next/kernel/core/init.c" ]; then
-    _inject_susfs_init "KernelSU-Next/kernel/core/init.c"
+  if git ls-remote --exit-code --heads https://gitlab.com/simonpunk/susfs4ksu.git gki-android17-6.18 >/dev/null 2>&1; then
+    echo "[INFO] SUSFS gki-android17-6.18 branch found — integrating..."
+    git clone --depth=1 https://gitlab.com/simonpunk/susfs4ksu.git -b gki-android17-6.18
+    SUSFS_COMMIT=$(git -C susfs4ksu rev-parse --short HEAD 2>/dev/null || echo "unknown")
+    echo "SUSFS_COMMIT=$SUSFS_COMMIT" >> "${GITHUB_ENV:-/dev/null}"
+    SUSFS_PATCH="susfs4ksu/kernel_patches/50_add_susfs_in_gki-android17-6.18.patch"
+    if [ -f "$SUSFS_PATCH" ]; then
+      patch -p1 --forward --fuzz=3 < "$SUSFS_PATCH"
+      find . \( -name "*.orig" -o -name "*.rej" \) -delete
+      mkdir -p fs include/linux
+      cp -f susfs4ksu/kernel_patches/fs/* fs/
+      cp -f susfs4ksu/kernel_patches/include/linux/* include/linux/
+      if [ -f "KernelSU-Next/kernel/core/init.c" ]; then
+        _inject_susfs_init "KernelSU-Next/kernel/core/init.c"
+      else
+        _inject_susfs_init "KernelSU-Next/kernel/ksu.c"
+      fi
+      SUSFS_ENABLED="true"
+    fi
+    rm -rf susfs4ksu
   else
-    _inject_susfs_init "KernelSU-Next/kernel/ksu.c"
+    echo "[INFO] SUSFS gki-android17-6.18 not available yet; building KSU-Next with kprobes hook"
   fi
+
   _link_ksu_driver "KernelSU-Next"
-  rm -rf susfs4ksu KernelSU-Next/.git
+  rm -rf KernelSU-Next/.git
 fi
 
-echo "[OK] KSU setup complete: $KSU_TYPE"
+echo "SUSFS_ENABLED=$SUSFS_ENABLED" >> "${GITHUB_ENV:-/dev/null}"
+echo "[OK] KSU setup complete: $KSU_TYPE (SUSFS_ENABLED=$SUSFS_ENABLED)"

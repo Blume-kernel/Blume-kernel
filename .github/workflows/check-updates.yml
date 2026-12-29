@@ -32,6 +32,7 @@ jobs:
         if: env.HAS_UPDATE == 'true'
         run: |
           jq -n \
+            --arg moto_br    "$CHECK_MOTO_BRANCH" \
             --arg moto       "$CHECK_MOTO_SUB" \
             --arg moto_sha   "$CHECK_MOTO_COMMIT" \
             --arg lts_base   "$CHECK_GKI_LTS_BASE" \
@@ -41,6 +42,7 @@ jobs:
             --arg susfs_kver "$CHECK_SUSFS_KERNEL_VER" \
             --arg wild       "$CHECK_WILDKERNELS_COMMIT" \
             '{
+              moto_branch:          $moto_br,
               moto_sublevel:        $moto,
               moto_commit:          $moto_sha,
               gki_lts_base_commit:  $lts_base,

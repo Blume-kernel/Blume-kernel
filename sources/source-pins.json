@@ -1,10 +1,11 @@
 {
-  "moto_sublevel": "v5.15.227",
-  "moto_commit": "13a9dd56c42b7d708542afab690ee7e419f0dc3a",
-  "gki_lts_base_commit": "0d108e1e8c7b51616fafc1e0c9bef100c9d97d86",
-  "gki_lts_commit": "cb2c70971551f1ab832c72a3ad5c22e50aaad6c8",
+  "moto_branch": "6.18",
+  "moto_sublevel": "v6.18.67",
+  "moto_commit": "9daa0e4bb7f994c5b9bdcad56ecce8a7a031f0eb",
+  "gki_lts_base_commit": "9a2b741e393318774a1b39b2dbc293e0415e9219",
+  "gki_lts_commit": "9a2b741e393318774a1b39b2dbc293e0415e9219",
   "ksun_tag": "v3.4.2",
   "wildkernels_commit": "c25b0bc52b1dd533db5152c194eba4b6ce262ce0",
   "susfs_tag": "v1.5.2+_R28",
-  "susfs_kernel_version": "v2.4.0"
+  "susfs_kernel_version": "n/a"
 }

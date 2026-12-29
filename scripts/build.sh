@@ -12,6 +12,7 @@ START=$(date +%s)
 
 export KBUILD_BUILD_USER="${KBUILD_BUILD_USER:-joao-lisa}"
 export KBUILD_BUILD_HOST="${KBUILD_BUILD_HOST:-github}"
+export HOSTLDFLAGS="-fuse-ld=lld"
 export PATH="${CLANG_DIR}/bin:$PATH"
 
 if command -v ccache &>/dev/null; then _CC="ccache clang"; else _CC="clang"; fi
@@ -20,7 +21,6 @@ MAKE_FLAGS=(
   -j$(nproc)
   O="${OUT_DIR}/dist"
   ARCH=arm64
-  SUBARCH=arm64
   LLVM=1
   LLVM_IAS=1
   CC="$_CC"
@@ -33,7 +33,7 @@ MAKE_FLAGS=(
   OBJSIZE=llvm-size
   READELF=llvm-readelf
   CROSS_COMPILE=aarch64-linux-gnu-
-  CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+  HOSTLDFLAGS="$HOSTLDFLAGS"
   KBUILD_BUILD_USER="$KBUILD_BUILD_USER"
   KBUILD_BUILD_HOST="$KBUILD_BUILD_HOST"
   KCFLAGS="-pipe -fno-strict-aliasing -fno-common -Wno-error -Wno-unknown-warning-option -Wno-array-bounds -Wno-stringop-overflow -Wno-mismatched-function-types -Wno-unused-variable -Wno-misleading-indentation -Wno-incompatible-function-pointer-types"
@@ -48,15 +48,6 @@ LOG="/tmp/build_${SOURCE_TYPE}.log"
 
 echo "[${SOURCE_TYPE^^}] Building defconfig: $DEFCONFIG"
 make "${MAKE_FLAGS[@]}" "$DEFCONFIG"
-
-echo "[${SOURCE_TYPE^^}] Switching to ThinLTO..."
-./scripts/config --file "${OUT_DIR}/dist/.config" \
-  -e LTO_CLANG \
-  -d LTO_NONE \
-  -e LTO_CLANG_THIN \
-  -d LTO_CLANG_FULL \
-  -e THINLTO
-make "${MAKE_FLAGS[@]}" olddefconfig
 
 _FRAG_MERGED=false
 if [ -n "${CLO_FRAGMENT:-}" ] && [ -f "arch/arm64/configs/${CLO_FRAGMENT}" ]; then
@@ -85,28 +76,34 @@ for _EXTRA in \
   fi
 done
 
-if $_FRAG_MERGED; then
-    echo "[MOTO] Re-enforcing ZRAM_DEF_COMP=lz4 after fragment merge"
-    ./scripts/config --file "${OUT_DIR}/dist/.config" \
-    -d ZRAM_DEF_COMP_LZORLE \
-    -d ZRAM_DEF_COMP_ZSTD \
-    -e ZRAM_DEF_COMP_LZ4 \
-    -d ZRAM_DEF_COMP_LZO \
-    --set-str ZRAM_DEF_COMP "lz4"
-    echo "[MOTO] Re-enforcing TCP_CONG=bbr3 after fragment merge"
-    ./scripts/config --file "${OUT_DIR}/dist/.config" \
-    -e TCP_CONG_ADVANCED \
-    -e TCP_CONG_BBR \
-    -e TCP_CONG_BBR3 \
-    -e TCP_CONG_WESTWOOD \
-    -e NET_SCH_FQ \
-    -d DEFAULT_CUBIC \
-    -d DEFAULT_WESTWOOD \
-    -d DEFAULT_BBR \
-    -e DEFAULT_BBR3 \
-    --set-str DEFAULT_TCP_CONG "bbr3"
-  make "${MAKE_FLAGS[@]}" olddefconfig
-fi
+echo "[MOTO] Re-enforcing 6.18 production flags, ThinLTO, ZRAM lz4, and TCP BBR..."
+./scripts/config --file "${OUT_DIR}/dist/.config" \
+  -d RUST \
+  -d DEBUG_INFO_BTF \
+  -e ASHMEM \
+  -e DRM_SIMPLEDRM \
+  -e CFI_PERMISSIVE \
+  -d UBSAN_TRAP \
+  -d BOOTLOG_RAWDUMP \
+  -e LTO_CLANG \
+  -d LTO_NONE \
+  -e LTO_CLANG_THIN \
+  -d LTO_CLANG_FULL \
+  -e THINLTO \
+  -d ZRAM_DEF_COMP_LZORLE \
+  -d ZRAM_DEF_COMP_ZSTD \
+  -e ZRAM_DEF_COMP_LZ4 \
+  -d ZRAM_DEF_COMP_LZO \
+  --set-str ZRAM_DEF_COMP "lz4" \
+  -e TCP_CONG_ADVANCED \
+  -e TCP_CONG_BBR \
+  -e TCP_CONG_WESTWOOD \
+  -e NET_SCH_FQ \
+  -d DEFAULT_CUBIC \
+  -d DEFAULT_WESTWOOD \
+  -e DEFAULT_BBR \
+  --set-str DEFAULT_TCP_CONG "bbr"
+make "${MAKE_FLAGS[@]}" olddefconfig
 
 echo "[${SOURCE_TYPE^^}] Building Image..."
 if ! make "${MAKE_FLAGS[@]}" Image 2>&1 | tee "$LOG"; then

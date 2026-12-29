@@ -4,14 +4,14 @@ set -e
 : "${ZIP_MODE:-per-variant}"
 : "${BUILD_TYPE:-stable}"
 : "${DATE_TAG:=$(date +'%Y%m%d')}"
-: "${KERNEL_VERSION:-5.15.x}"
+: "${KERNEL_VERSION:-6.18.x}"
 
 AK3_REPO="https://github.com/osm0sis/AnyKernel3"
 mkdir -p ./release_zips
 
 if [ "$ZIP_MODE" = "aio" ] || [ "$ZIP_MODE" = "both" ]; then
   [ "$BUILD_TYPE" = "testing" ] && SUFFIX="-testing" || SUFFIX=""
-  _series=$(echo "${KERNEL_VERSION:-5.15.x}" | grep -oP '^\d+\.\d+' || echo "5.15")
+  _series=$(echo "${KERNEL_VERSION:-6.18.x}" | grep -oP '^\d+\.\d+' || echo "6.18")
   AIO_NAME="AK3-Blume-kernel-${_series}-$(date +'%Y-%m')${SUFFIX}.zip"
 
   git clone --depth=1 "$AK3_REPO" ak3_aio

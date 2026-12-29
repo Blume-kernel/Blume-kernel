@@ -12,7 +12,7 @@ IMAGE="${WORK_DIR}/out/dist/Image"
 [ -f "$IMAGE" ] || { echo "[ERROR] Image not found: $IMAGE"; exit 1; }
 
 VERSION_FILE="${WORK_DIR}/out/dist/kernel_version.txt"
-_raw=$([ -f "$VERSION_FILE" ] && tr -d '[:space:]' < "$VERSION_FILE" || echo "5.15.x")
+_raw=$([ -f "$VERSION_FILE" ] && tr -d '[:space:]' < "$VERSION_FILE" || echo "6.18.x")
 KERNEL_VERSION=$(echo "$_raw" | grep -oP '^\d+\.\d+\.\d+' || echo "$_raw")
 
 case "$SOURCE_TYPE" in

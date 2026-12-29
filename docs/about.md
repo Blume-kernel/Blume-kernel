@@ -16,10 +16,10 @@ The build system focuses on reproducible CI builds, GKI compatibility and Kernel
 
 ## Stack
 
-- Kernel: Motorola `SM8550` (`android13-5.15-lts` 5.15.226+)
+- Kernel: Motorola `SM8550` (`ctOS-rtwo/android_kernel_motorola_sm8550` branch `6.18`, `android17-6.18-lts` 6.18.67+)
 - Root: KernelSU-Next v3.4.2 / Vanilla
 - SUSFS v2.4.0 for filesystem spoofing
-- Extras: Droidspaces, NTSync, Baseband-Guard LSM, LRNG, BORE scheduler
+- Extras: Droidspaces, NTSync (native), TCP BBR, MGLRU, LZ4 ZRAM, Thin LTO
 - CI/CD: GitHub Actions — fully automated build, package, release, notify
 - Built with GitHub Actions and the Android kernel toolchain.
 
