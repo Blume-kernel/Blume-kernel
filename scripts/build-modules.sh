@@ -23,6 +23,8 @@ DEPMOD="$(command -v depmod || echo "busybox depmod")"
 for d in "$KERNEL_SRC" "$KOUT" "$MODULES_SRC" "$COMMON_SRC"; do
   [ -d "$d" ] || { echo "[ERROR] Directory not found: $d" >&2; exit 1; }
 done
+# Some out-of-tree Kbuild files (e.g. dataipa) reference ../sm8550-modules directly.
+ln -sfn "$MODULES_SRC" "${SRC_PARENT}/sm8550-modules"
 for f in "$COMMON_SRC/modules.load.vendor_boot" "$COMMON_SRC/modules.load.recovery" "$COMMON_SRC/modules.load"; do
   [ -f "$f" ] || { echo "[ERROR] Module list not found: $f" >&2; exit 1; }
 done
