@@ -283,7 +283,22 @@ echo "=== [5/6] Packing vendor_dlkm.img (ext4, 88 MiB, SELinux xattrs) ==="
 VDLKM_ROOT="$WORK/vdlkm_root"
 mkdir -p "$VDLKM_ROOT/etc" "$VDLKM_ROOT/lib/modules"
 cat > "$VDLKM_ROOT/etc/build.prop" <<EOF
-ro.vendor_dlkm.build.fingerprint=motorola/rtwo/rtwo:17/blume/6.18:user/release-keys
+ro.product.vendor_dlkm.brand=motorola
+ro.product.vendor_dlkm.device=rtwo
+ro.product.vendor_dlkm.manufacturer=motorola
+ro.product.vendor_dlkm.model=motorola edge 40 pro
+ro.product.vendor_dlkm.name=rtwo
+ro.vendor_dlkm.build.date=Mon Dec  7 13:25:42 UTC 2026
+ro.vendor_dlkm.build.date.utc=1796649942
+ro.vendor_dlkm.build.fingerprint=motorola/rtwo_g/rtwo:16/W1TRS36H.56-13-1-3/cb3b97-65907:user/release-keys
+ro.vendor_dlkm.build.id=CP2A.260605.016
+ro.vendor_dlkm.build.tags=release-keys
+ro.vendor_dlkm.build.type=user
+ro.vendor_dlkm.build.version.incremental=3
+ro.vendor_dlkm.build.version.release=17
+ro.vendor_dlkm.build.version.release_or_codename=17
+ro.vendor_dlkm.build.version.sdk=37
+ro.vendor_dlkm.build.version.sdk_full=37.0
 EOF
 
 python3 - "$MODDIR" "$COMMON_SRC/modules.load" "$VDLKM_ROOT/lib/modules" "$WORK" "$KREL" "$DEPMOD" <<'EOF'
@@ -391,6 +406,8 @@ mkdir -p "$SDLKM_ROOT/etc" "$SDLKM_ROOT/lib/modules/$SDLKM_SUBDIR" "$SDLKM_DEP_S
 cat > "$SDLKM_ROOT/etc/build.prop" <<EOF
 ro.system_dlkm.build.fingerprint=motorola/rtwo/rtwo:17/blume/6.18:user/release-keys
 EOF
+: > "$SDLKM_ROOT/etc/fs_config_dirs"
+: > "$SDLKM_ROOT/etc/fs_config_files"
 : > "$SDLKM_ROOT/lib/modules/modules.blocklist"
 
 for m in zsmalloc.ko zram.ko tipc.ko; do
