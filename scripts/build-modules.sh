@@ -147,6 +147,77 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
 echo "=== [4/6] Staging vendor_ramdisk/lib/modules ==="
+# Non-empty modules.blocklist is required by Qualcomm vendor_modprobe.sh:
+# an empty file makes blocklist_expr empty, causing `grep -w -v` to return
+# zero modules and abort with "modprobe: No modules given."
+cat > "$WORK/modules.blocklist" <<'EOF'
+# SPDX-License-Identifier: GPL-2.0-only
+# Copyright (c) 2020, The Linux Foundation. All rights reserved.
+blocklist 8250_of
+blocklist adc-tm
+blocklist atomic64_test
+blocklist can-bcm
+blocklist can-gw
+blocklist can-raw
+blocklist dummy-cpufreq
+blocklist dummy_hcd
+blocklist e4000
+blocklist failover
+blocklist fc0011
+blocklist fc0012
+blocklist fc0013
+blocklist fc2580
+blocklist it913x
+blocklist kheaders
+blocklist lkdtm
+blocklist llcc_perfmon
+blocklist locktorture
+blocklist m88rs6000t
+blocklist max2165
+blocklist mc44s803
+blocklist mmrm_test_module
+blocklist msi001
+blocklist mt2060
+blocklist mt2063
+blocklist mt20xx
+blocklist mt2131
+blocklist mt2266
+blocklist mxl301rf
+blocklist net_failover
+blocklist qm1d1b0004
+blocklist qm1d1c0042
+blocklist qt1010
+blocklist r820t
+blocklist rcutorture
+blocklist rtc-test
+blocklist si2157
+blocklist tda18212
+blocklist tda18218
+blocklist tda18250
+blocklist tda18271
+blocklist tda827x
+blocklist tda8290
+blocklist tda9887
+blocklist tea5761
+blocklist tea5767
+blocklist test_user_copy
+blocklist torture
+blocklist tua9001
+blocklist tuner-simple
+blocklist tuner-types
+blocklist tuner-xc2028
+blocklist vmw_vsock_virtio_transport
+blocklist vmw_vsock_virtio_transport_common
+blocklist vsock
+blocklist vsock_diag
+blocklist xc4000
+blocklist xc5000
+blocklist limits_stat
+blocklist limits_stress
+blocklist kunit
+blocklist ledtrig-sol
+EOF
+
 python3 - "$MODDIR" "$COMMON_SRC/modules.load.vendor_boot" "$COMMON_SRC/modules.load.recovery" "$EXTRA_MODULES" "$WORK" "$KREL" "$DEPMOD" "$VRD_OUT/lib/modules" <<'EOF'
 import os, shutil, subprocess, sys
 
@@ -279,6 +350,8 @@ open(os.path.join(vb_mod_out, "modules.blocklist"), "w").close()
 print(f"  vendor_ramdisk union: {len(union_seen)} .ko ({len(vb_order)} vendor_boot + {len(rec_order)} recovery)")
 EOF
 
+cp -f "$WORK/modules.blocklist" "$VRD_OUT/lib/modules/modules.blocklist"
+
 echo "=== [5/6] Packing vendor_dlkm.img (ext4, 88 MiB, SELinux xattrs) ==="
 VDLKM_ROOT="$WORK/vdlkm_root"
 mkdir -p "$VDLKM_ROOT/etc" "$VDLKM_ROOT/lib/modules"
@@ -374,6 +447,8 @@ with open(os.path.join(out_mods, "modules.load"), "w") as f:
 open(os.path.join(out_mods, "modules.blocklist"), "w").close()
 print(f"  vendor_dlkm: {len(copied)} .ko flattened, {len(order)} entries in modules.load")
 EOF
+
+cp -f "$WORK/modules.blocklist" "$VDLKM_ROOT/lib/modules/modules.blocklist"
 
 find "$VDLKM_ROOT" -type d -exec chmod 0755 {} +
 find "$VDLKM_ROOT" -type f -exec chmod 0644 {} +
