@@ -133,7 +133,7 @@ jobs:
           SHORT_SHA="${SHORT_SHA:0:8}"
           cat > ./scripts/setlocalversion <<EOF
           #!/bin/sh
-          echo "-Blume-Kernel-${SHORT_SHA}"
+          echo "\${KERNELVERSION}-Blume-Kernel-${SHORT_SHA}"
           EOF
           chmod +x ./scripts/setlocalversion
           rm -f .scmversion
