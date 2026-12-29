@@ -113,7 +113,6 @@ jobs:
           work_dir:   ${{ env.WORK_DIR }}
 
       - name: "🐳 Droidspaces"
-        if: false
         working-directory: ${{ env.KERNEL_SRC }}
         run: |
           bash ${{ github.workspace }}/scripts/droidspaces.sh \

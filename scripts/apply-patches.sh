@@ -14,9 +14,12 @@ WILDKERNELS_REF=$(jq -r '.wildkernels_commit // "main"' "$WORK_DIR/sources/sourc
 WILDKERNELS_ROOT="https://raw.githubusercontent.com/WildKernels/kernel_patches/${WILDKERNELS_REF}"
 WILDKERNELS_BASE="${WILDKERNELS_ROOT}/common"
 
-# Temporarily disabled until base boot on Android 17 / rtwo is verified.
+# Verified clean against ACK android17-6.18-lts (6.18.67).
 # cpufreq_force_schedutil_6.18.patch is intentionally omitted because rtwo uses WALT.
-WILDKERNELS_PATCHES=()
+WILDKERNELS_PATCHES=(
+  kernfs_stackbuf_6.18.patch
+  rcu_unbound_6.18.patch
+)
 
 for PATCH in "${WILDKERNELS_PATCHES[@]}"; do
   apply_patch "$WILDKERNELS_BASE/$PATCH" "${PATCH%.patch}"

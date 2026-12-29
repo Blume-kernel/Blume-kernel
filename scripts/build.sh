@@ -76,7 +76,7 @@ for _EXTRA in \
   fi
 done
 
-echo "[MOTO] Re-enforcing 6.18 production flags, LTO_NONE, ZRAM lz4, and TCP BBR..."
+echo "[MOTO] Re-enforcing 6.18 production flags, ThinLTO, ZRAM lz4, and TCP BBR..."
 sed -i 's/console=ttynull //' "${OUT_DIR}/dist/.config"
 ./scripts/config --file "${OUT_DIR}/dist/.config" \
   -d RUST \
@@ -86,7 +86,6 @@ sed -i 's/console=ttynull //' "${OUT_DIR}/dist/.config"
   -e CFI_PERMISSIVE \
   -d UBSAN_TRAP \
   -d BOOTLOG_RAWDUMP \
-  -d PID_NS \
   -e DEVTMPFS \
   -d DEVTMPFS_MOUNT \
   -d PSTORE_RAM \
@@ -97,11 +96,11 @@ sed -i 's/console=ttynull //' "${OUT_DIR}/dist/.config"
   --set-val PSTORE_BLK_CONSOLE_SIZE 256 \
   --set-val PSTORE_BLK_PMSG_SIZE 0 \
   --set-val PSTORE_BLK_MAX_REASON 4 \
-  -d LTO_CLANG \
-  -e LTO_NONE \
-  -d LTO_CLANG_THIN \
+  -e LTO_CLANG \
+  -d LTO_NONE \
+  -e LTO_CLANG_THIN \
   -d LTO_CLANG_FULL \
-  -d THINLTO \
+  -e THINLTO \
   -d ZRAM_DEF_COMP_LZORLE \
   -d ZRAM_DEF_COMP_ZSTD \
   -e ZRAM_DEF_COMP_LZ4 \
