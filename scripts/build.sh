@@ -76,7 +76,7 @@ for _EXTRA in \
   fi
 done
 
-echo "[MOTO] Re-enforcing 6.18 production flags, ThinLTO, ZRAM lz4, and TCP BBR..."
+echo "[MOTO] Re-enforcing 6.18 production flags, LTO_NONE, ZRAM lz4, and TCP BBR..."
 ./scripts/config --file "${OUT_DIR}/dist/.config" \
   -d RUST \
   -d DEBUG_INFO_BTF \
@@ -87,11 +87,11 @@ echo "[MOTO] Re-enforcing 6.18 production flags, ThinLTO, ZRAM lz4, and TCP BBR.
   -d BOOTLOG_RAWDUMP \
   -m PSTORE_ZONE \
   -m PSTORE_BLK \
-  -e LTO_CLANG \
-  -d LTO_NONE \
-  -e LTO_CLANG_THIN \
+  -d LTO_CLANG \
+  -e LTO_NONE \
+  -d LTO_CLANG_THIN \
   -d LTO_CLANG_FULL \
-  -e THINLTO \
+  -d THINLTO \
   -d ZRAM_DEF_COMP_LZORLE \
   -d ZRAM_DEF_COMP_ZSTD \
   -e ZRAM_DEF_COMP_LZ4 \
