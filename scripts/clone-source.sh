@@ -37,6 +37,49 @@ case "$SOURCE_TYPE" in
         sleep 30
       done
     fi
+
+    SRC_PARENT="$(dirname "$KERNEL_SRC")"
+    MODULES_SRC="${SRC_PARENT}/android_kernel_motorola_sm8550-modules"
+    COMMON_SRC="${SRC_PARENT}/android_device_motorola_sm8550-common"
+
+    MOTO_MODULES_REPO="https://github.com/ctOS-rtwo/android_kernel_motorola_sm8550-modules"
+    MOTO_MODULES_BRANCH=$(jq -r '.moto_modules_branch // "6.18"' "$PINS_FILE" 2>/dev/null || echo "6.18")
+    MOTO_MODULES_COMMIT=$(jq -r '.moto_modules_commit // empty' "$PINS_FILE" 2>/dev/null || true)
+    MOTO_MODULES_REF="${MOTO_MODULES_COMMIT:-$MOTO_MODULES_BRANCH}"
+    [ "$MOTO_MODULES_REF" != "null" ] && [ -n "$MOTO_MODULES_REF" ] || MOTO_MODULES_REF="$MOTO_MODULES_BRANCH"
+
+    echo "[Moto] Cloning $MOTO_MODULES_REPO @ $MOTO_MODULES_REF ..."
+    for attempt in 1 2 3; do
+      rm -rf "$MODULES_SRC" && mkdir -p "$MODULES_SRC"
+      git -C "$MODULES_SRC" init -q && \
+        git -C "$MODULES_SRC" remote add origin "$MOTO_MODULES_REPO" && \
+        git -C "$MODULES_SRC" fetch origin --depth=1 "$MOTO_MODULES_REF" && \
+        git -C "$MODULES_SRC" checkout -f FETCH_HEAD && break
+      echo "⚠️ Modules clone attempt $attempt failed, retrying in 30s..."
+      sleep 30
+    done
+
+    MOTO_COMMON_REPO="https://github.com/ctOS-rtwo/android_device_motorola_sm8550-common"
+    MOTO_COMMON_BRANCH=$(jq -r '.moto_common_branch // "6.18"' "$PINS_FILE" 2>/dev/null || echo "6.18")
+    MOTO_COMMON_COMMIT=$(jq -r '.moto_common_commit // empty' "$PINS_FILE" 2>/dev/null || true)
+    MOTO_COMMON_REF="${MOTO_COMMON_COMMIT:-$MOTO_COMMON_BRANCH}"
+    [ "$MOTO_COMMON_REF" != "null" ] && [ -n "$MOTO_COMMON_REF" ] || MOTO_COMMON_REF="$MOTO_COMMON_BRANCH"
+
+    echo "[Moto] Cloning $MOTO_COMMON_REPO @ $MOTO_COMMON_REF ..."
+    for attempt in 1 2 3; do
+      rm -rf "$COMMON_SRC" && mkdir -p "$COMMON_SRC"
+      git -C "$COMMON_SRC" init -q && \
+        git -C "$COMMON_SRC" remote add origin "$MOTO_COMMON_REPO" && \
+        git -C "$COMMON_SRC" fetch origin --depth=1 "$MOTO_COMMON_REF" && \
+        git -C "$COMMON_SRC" checkout -f FETCH_HEAD && break
+      echo "⚠️ Common clone attempt $attempt failed, retrying in 30s..."
+      sleep 30
+    done
+
+    echo "MODULES_SRC=$MODULES_SRC" >> "${GITHUB_ENV:-/dev/null}"
+    echo "COMMON_SRC=$COMMON_SRC" >> "${GITHUB_ENV:-/dev/null}"
+    echo "[OK] Modules cloned → $MODULES_SRC"
+    echo "[OK] Common cloned → $COMMON_SRC"
     ;;
 
   *)

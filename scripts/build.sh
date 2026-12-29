@@ -105,8 +105,8 @@ echo "[MOTO] Re-enforcing 6.18 production flags, ThinLTO, ZRAM lz4, and TCP BBR.
   --set-str DEFAULT_TCP_CONG "bbr"
 make "${MAKE_FLAGS[@]}" olddefconfig
 
-echo "[${SOURCE_TYPE^^}] Building Image..."
-if ! make "${MAKE_FLAGS[@]}" Image 2>&1 | tee "$LOG"; then
+echo "[${SOURCE_TYPE^^}] Building Image and modules..."
+if ! make "${MAKE_FLAGS[@]}" Image modules 2>&1 | tee "$LOG"; then
   echo "[FAIL] ${SOURCE_TYPE^^} build failed:"
   tail -100 "$LOG"
   exit 1

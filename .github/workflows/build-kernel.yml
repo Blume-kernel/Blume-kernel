@@ -151,6 +151,14 @@ jobs:
           VARIANT:      ${{ inputs.variant_name }}
         run: bash scripts/build.sh
 
+      - name: "🧩 Build & pack DLKM modules"
+        timeout-minutes: 30
+        env:
+          SOURCE_TYPE: ${{ inputs.source_type }}
+          MODULES_SRC: ${{ env.MODULES_SRC }}
+          COMMON_SRC:  ${{ env.COMMON_SRC }}
+        run: bash scripts/build-modules.sh
+
       - name: "⚡ Save ccache"
         if: inputs.build_type == 'stable' && steps.ccache-restore.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4

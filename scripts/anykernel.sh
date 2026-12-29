@@ -48,6 +48,7 @@ HAS_SINGLE=0
 [ -f "$AKHOME/Image" ] && HAS_SINGLE=1
 TOTAL=$((HAS_KSU + HAS_VANILLA))
 SELECTED_IMAGE=""
+SELECTED_TAG=""
 
 flush_keys() { sleep 0.15; }
 
@@ -86,13 +87,15 @@ if [ "$TOTAL" -gt 1 ]; then
   done
 
   I=0
-  [ "$HAS_VANILLA" = "1" ] && { I=$((I+1)); [ "$OPTION" = "$I" ] && { SELECTED_IMAGE="Image.blume.vanilla"; ui_print "  INSTALLING VANILLA"; }; }
-  [ "$HAS_KSU" = "1" ] && { I=$((I+1)); [ "$OPTION" = "$I" ] && { SELECTED_IMAGE="Image.blume.ksu"; ui_print "  INSTALLING KSU-NEXT"; }; }
+  [ "$HAS_VANILLA" = "1" ] && { I=$((I+1)); [ "$OPTION" = "$I" ] && { SELECTED_IMAGE="Image.blume.vanilla"; SELECTED_TAG="blume.vanilla"; ui_print "  INSTALLING VANILLA"; }; }
+  [ "$HAS_KSU" = "1" ] && { I=$((I+1)); [ "$OPTION" = "$I" ] && { SELECTED_IMAGE="Image.blume.ksu"; SELECTED_TAG="blume.ksu"; ui_print "  INSTALLING KSU-NEXT"; }; }
 elif [ "$HAS_VANILLA" = "1" ]; then
   SELECTED_IMAGE="Image.blume.vanilla"
+  SELECTED_TAG="blume.vanilla"
   ui_print "  INSTALLING VANILLA"
 elif [ "$HAS_KSU" = "1" ]; then
   SELECTED_IMAGE="Image.blume.ksu"
+  SELECTED_TAG="blume.ksu"
   ui_print "  INSTALLING KSU-NEXT"
 elif [ "$HAS_SINGLE" = "1" ]; then
   SELECTED_IMAGE="Image"
@@ -101,6 +104,15 @@ fi
 
 [ -n "$SELECTED_IMAGE" ] || abort "No kernel image found"
 [ "$SELECTED_IMAGE" = "Image" ] || mv "$AKHOME/$SELECTED_IMAGE" "$AKHOME/Image"
+
+if [ -n "$SELECTED_TAG" ]; then
+  [ -f "$AKHOME/vendor_dlkm.${SELECTED_TAG}.img" ] && mv -f "$AKHOME/vendor_dlkm.${SELECTED_TAG}.img" "$AKHOME/vendor_dlkm.img"
+  [ -f "$AKHOME/system_dlkm.${SELECTED_TAG}.img" ] && mv -f "$AKHOME/system_dlkm.${SELECTED_TAG}.img" "$AKHOME/system_dlkm.img"
+  if [ -d "$AKHOME/vrd_modules.${SELECTED_TAG}" ]; then
+    rm -rf "$AKHOME/vrd_modules"
+    mv "$AKHOME/vrd_modules.${SELECTED_TAG}" "$AKHOME/vrd_modules"
+  fi
+fi
 
 ui_print " "
 ui_print "  READING ACTIVE BOOT IMAGE"
@@ -117,6 +129,53 @@ if [ "$HAS_RAMDISK" = "1" ]; then
   write_boot
 else
   flash_boot
+  if [ -f "$AKHOME/vendor_dlkm.img" ]; then
+    ui_print "  FLASHING VENDOR_DLKM"
+    flash_generic vendor_dlkm
+  fi
+  if [ -f "$AKHOME/system_dlkm.img" ]; then
+    ui_print "  FLASHING SYSTEM_DLKM"
+    flash_generic system_dlkm
+  fi
+fi
+
+if [ -d "$AKHOME/vrd_modules/lib/modules" ]; then
+  ui_print "  UPDATING VENDOR_BOOT MODULES"
+  rm -f "$AKHOME/Image"
+  BLOCK=vendor_boot
+  IS_SLOT_DEVICE=auto
+  RAMDISK_COMPRESSION=auto
+  PATCH_VBMETA_FLAG=auto
+  reset_ak
+  dump_boot
+
+  replace_vrd_modules() {
+    local dst="$1"
+    if [ -f "$dst/modules.blocklist" ] && [ ! -s "$AKHOME/vrd_modules/lib/modules/modules.blocklist" ]; then
+      cp -f "$dst/modules.blocklist" "$AKHOME/vrd_modules.blocklist.bak"
+    fi
+    rm -rf "$dst"/*
+    cp -a "$AKHOME/vrd_modules/lib/modules/." "$dst/"
+    if [ -f "$AKHOME/vrd_modules.blocklist.bak" ]; then
+      mv -f "$AKHOME/vrd_modules.blocklist.bak" "$dst/modules.blocklist"
+    fi
+    set_perm_recursive 0 0 755 644 "$dst"
+  }
+
+  VRD_UPDATED=0
+  if [ -d "$RAMDISK/lib/modules" ]; then
+    replace_vrd_modules "$RAMDISK/lib/modules"
+    VRD_UPDATED=1
+  elif [ -d "$VENDORRD" ]; then
+    for vrd in "$VENDORRD"/*; do
+      if [ -d "$vrd/lib/modules" ]; then
+        replace_vrd_modules "$vrd/lib/modules"
+        VRD_UPDATED=1
+      fi
+    done
+  fi
+  [ "$VRD_UPDATED" = "1" ] || abort "No lib/modules directory found in vendor_boot ramdisk"
+  write_boot
 fi
 
 ui_print "  INSTALLATION COMPLETE"

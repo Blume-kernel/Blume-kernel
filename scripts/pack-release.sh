@@ -31,14 +31,33 @@ if [ "$ZIP_MODE" = "aio" ] || [ "$ZIP_MODE" = "both" ]; then
 
     DIR_NAME=$(basename "$ARTIFACT_DIR")
     case "$DIR_NAME" in
-      blume-kernel-ksu-next) IMG_NAME="Image.blume.ksu" ;;
-      blume-kernel-vanilla) IMG_NAME="Image.blume.vanilla" ;;
-      *) IMG_NAME="Image.${DIR_NAME}" ;;
+      blume-kernel-ksu-next)
+        IMG_NAME="Image.blume.ksu"
+        VAR_TAG="blume.ksu"
+        ;;
+      blume-kernel-vanilla)
+        IMG_NAME="Image.blume.vanilla"
+        VAR_TAG="blume.vanilla"
+        ;;
+      *)
+        IMG_NAME="Image.${DIR_NAME}"
+        VAR_TAG="${DIR_NAME}"
+        ;;
     esac
 
     EXTRACT_DIR=$(mktemp -d)
     if unzip -o "$ARTIFACT_ZIP" Image -d "$EXTRACT_DIR/" 2>/dev/null; then
       cp "$EXTRACT_DIR/Image" "ak3_aio/${IMG_NAME}"
+    fi
+    if unzip -o "$ARTIFACT_ZIP" vendor_dlkm.img -d "$EXTRACT_DIR/" 2>/dev/null && [ -f "$EXTRACT_DIR/vendor_dlkm.img" ]; then
+      cp "$EXTRACT_DIR/vendor_dlkm.img" "ak3_aio/vendor_dlkm.${VAR_TAG}.img"
+    fi
+    if unzip -o "$ARTIFACT_ZIP" system_dlkm.img -d "$EXTRACT_DIR/" 2>/dev/null && [ -f "$EXTRACT_DIR/system_dlkm.img" ]; then
+      cp "$EXTRACT_DIR/system_dlkm.img" "ak3_aio/system_dlkm.${VAR_TAG}.img"
+    fi
+    if unzip -o "$ARTIFACT_ZIP" "vrd_modules/*" -d "$EXTRACT_DIR/" 2>/dev/null && [ -d "$EXTRACT_DIR/vrd_modules" ]; then
+      rm -rf "ak3_aio/vrd_modules.${VAR_TAG}"
+      cp -a "$EXTRACT_DIR/vrd_modules" "ak3_aio/vrd_modules.${VAR_TAG}"
     fi
     rm -r -- "$EXTRACT_DIR"
   done

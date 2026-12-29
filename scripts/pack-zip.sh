@@ -47,6 +47,20 @@ grep -Eq '^[[:space:]]*flash_boot[[:space:]]*$' ak3_tmp/anykernel.sh || { echo "
 grep -Eq '^[[:space:]]*write_boot[[:space:]]*$' ak3_tmp/anykernel.sh || { echo "[ERROR] Installer does not rebuild ramdisk boot images"; exit 1; }
 cp "$IMAGE" "ak3_tmp/Image"
 
+if [ -f "${WORK_DIR}/out/dist/vendor_dlkm.img" ]; then
+  cp "${WORK_DIR}/out/dist/vendor_dlkm.img" "ak3_tmp/vendor_dlkm.img"
+  echo "[OK] Bundled vendor_dlkm.img"
+fi
+if [ -f "${WORK_DIR}/out/dist/system_dlkm.img" ]; then
+  cp "${WORK_DIR}/out/dist/system_dlkm.img" "ak3_tmp/system_dlkm.img"
+  echo "[OK] Bundled system_dlkm.img"
+fi
+if [ -d "${WORK_DIR}/out/dist/vendor_ramdisk/lib/modules" ]; then
+  mkdir -p "ak3_tmp/vrd_modules/lib"
+  cp -a "${WORK_DIR}/out/dist/vendor_ramdisk/lib/modules" "ak3_tmp/vrd_modules/lib/modules"
+  echo "[OK] Bundled vrd_modules/lib/modules"
+fi
+
 cd ak3_tmp
 zip -r9 "../${ZIP_NAME}" * -x .git/*
 cd ..
