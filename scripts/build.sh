@@ -85,6 +85,8 @@ echo "[MOTO] Re-enforcing 6.18 production flags, ThinLTO, ZRAM lz4, and TCP BBR.
   -e CFI_PERMISSIVE \
   -d UBSAN_TRAP \
   -d BOOTLOG_RAWDUMP \
+  -m PSTORE_ZONE \
+  -m PSTORE_BLK \
   -e LTO_CLANG \
   -d LTO_NONE \
   -e LTO_CLANG_THIN \
