@@ -14,8 +14,11 @@ supported.vendorpatchlevels=
 '; }
 
 boot_attributes() {
-set_perm_recursive 0 0 755 644 $RAMDISK/*
-set_perm_recursive 0 0 750 750 $RAMDISK/init* $RAMDISK/sbin
+  if [ -d "$RAMDISK" ] && [ "$(ls -A "$RAMDISK" 2>/dev/null)" ]; then
+    set_perm_recursive 0 0 755 644 "$RAMDISK"/*
+    [ -e "$RAMDISK/init" ] && set_perm_recursive 0 0 750 750 "$RAMDISK"/init*
+    [ -d "$RAMDISK/sbin" ] && set_perm_recursive 0 0 750 750 "$RAMDISK/sbin"
+  fi
 }
 
 BLOCK=boot
@@ -114,6 +117,57 @@ if [ -n "$SELECTED_TAG" ]; then
   fi
 fi
 
+flash_dlkm_safe() {
+  local part="$1"
+  local img="$AKHOME/${part}.img"
+  local blk="/dev/block/mapper/${part}${SLOT}"
+  local lptools=""
+  local is_ro=0
+  local is_mounted=0
+  local imgsz ak3_blk
+
+  [ -f "$img" ] || return 0
+  [ -f "$AKHOME/${part}_flashed" ] && return 0
+
+  command -v lptools_static >/dev/null 2>&1 && lptools="lptools_static"
+  [ -z "$lptools" ] && [ -x "$BIN/lptools_static" ] && lptools="$BIN/lptools_static"
+
+  if [ -e "$blk" ] && [ -n "$lptools" ]; then
+    grep -q " /${part} " /proc/mounts 2>/dev/null && is_mounted=1
+    blockdev --setrw "$blk" 2>/dev/null || true
+    [ "$(blockdev --getro "$blk" 2>/dev/null)" = "1" ] && is_ro=1
+
+    if [ "$is_ro" = "1" ] || [ "$is_mounted" = "1" ]; then
+      ui_print "  FLASHING $(echo "$part" | tr 'a-z' 'A-Z') (via lptools_static)"
+      imgsz=$(wc -c < "$img")
+      "$lptools" remove "${part}_ak3" >/dev/null 2>&1 || true
+      "$lptools" clear-cow >/dev/null 2>&1 || true
+      "$lptools" create "${part}_ak3" "$imgsz" || abort "Creating ${part}_ak3 failed. Aborting..."
+      "$lptools" unmap "${part}_ak3" >/dev/null 2>&1 || true
+      "$lptools" map "${part}_ak3" || abort "Mapping ${part}_ak3 failed. Aborting..."
+      ak3_blk="/dev/block/mapper/${part}_ak3"
+      [ -e "$ak3_blk" ] || abort "${ak3_blk} not found after map. Aborting..."
+      blockdev --setrw "$ak3_blk" 2>/dev/null || true
+      cat "$img" > "$ak3_blk" || {
+        "$lptools" unmap "${part}_ak3" >/dev/null 2>&1 || true
+        "$lptools" remove "${part}_ak3" >/dev/null 2>&1 || true
+        abort "Writing ${part}_ak3 failed. Aborting..."
+      }
+      sync
+      "$lptools" replace "${part}_ak3" "${part}${SLOT}" || abort "Replacing ${part}${SLOT} failed. Aborting..."
+      touch "$AKHOME/${part}_flashed"
+      return 0
+    fi
+  fi
+
+  ui_print "  FLASHING $(echo "$part" | tr 'a-z' 'A-Z')"
+  flash_generic "$part"
+}
+
+# Flash DLKM partitions BEFORE boot so an abort never leaves boot_a out of sync.
+flash_dlkm_safe vendor_dlkm
+flash_dlkm_safe system_dlkm
+
 ui_print " "
 ui_print "  READING ACTIVE BOOT IMAGE"
 split_boot
@@ -129,14 +183,6 @@ if [ "$HAS_RAMDISK" = "1" ]; then
   write_boot
 else
   flash_boot
-  if [ -f "$AKHOME/vendor_dlkm.img" ]; then
-    ui_print "  FLASHING VENDOR_DLKM"
-    flash_generic vendor_dlkm
-  fi
-  if [ -f "$AKHOME/system_dlkm.img" ]; then
-    ui_print "  FLASHING SYSTEM_DLKM"
-    flash_generic system_dlkm
-  fi
 fi
 
 if [ -d "$AKHOME/vrd_modules/lib/modules" ]; then
